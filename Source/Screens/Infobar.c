@@ -12,6 +12,7 @@
 
 #include "game.h"
 #include <stddef.h>
+//#include "objects.h" // reference the objects header file here
 
 /****************************/
 /*    PROTOTYPES            */
@@ -762,6 +763,7 @@ static void Infobar_DrawMap(Byte whichPane)
 			/***********************/
 
 	gGlobalTransparency = .9f;
+	
 
 	for (int i = gNumTotalPlayers-1; i >= 0; i--)			// draw from last to first so that player 1 is always on "top"
 	{
@@ -844,6 +846,108 @@ static void Infobar_DrawMap(Byte whichPane)
 			x, z, scaleBasis,
 			INFOBAR_SPRITE_FLAGS);
 	}
+	
+	// special object must be defined
+	if(gSpecialObject != nil){
+		if(gSpecialObject->ObjectIdentifierID != 4000){ // tar patch object id
+			gGlobalColorFilter = (OGLColorRGB) {1.0,0.1,0.1};
+			gGlobalTransparency = 0.5f;
+			// try drawing objects that are important
+			
+			float specialX = gSpecialObject->Coord.x;
+			float specialZ = gSpecialObject->Coord.z;
+			GetPointOnOverheadMap(whichPane, &specialX, &specialZ);
+			
+			float scaleBasis = 3;
+			scaleBasis *= scale;
+			scaleBasis *= .1f;
+			
+			float rot = RAD_TO_DEG(gSpecialObject->Rot.y); // convert the object radians to degrees for the map sprite
+			
+			DrawSpriteWColors2(
+				SPRITE_GROUP_INFOBAR,
+				INFOBAR_SObjType_Token_Arrowhead,
+				specialX,
+				specialZ,
+				scaleBasis,
+				scaleBasis,
+				rot,
+				INFOBAR_SPRITE_FLAGS,0.0f,0.0f,1.0f,1.0f); // colored sprite
+			gGlobalColorFilter = (OGLColorRGB) {1,1,1};
+			gGlobalTransparency = 1.0f;
+		}
+	}
+	
+	// draw focused objects on map
+	for(int focusedObj = 0; focusedObj < gNumFocusedObjects; focusedObj++){
+		if(gFocusableObjects[focusedObj] == nil){
+			continue;
+		}
+		else{
+			float x = gFocusableObjects[focusedObj]->Coord.x;
+			float z = gFocusableObjects[focusedObj]->Coord.z;
+			float rot = RAD_TO_DEG(gFocusableObjects[focusedObj]->Rot.y); // convert the object radians to degrees for the map sprite
+			
+			
+			GetPointOnOverheadMap(whichPane, &x, &z);
+			
+			float scaleBasis = scale * 7.0f;					// calculate a scale basis to keep things scaled relative to texture size
+			scaleBasis *= .05f;
+			
+			bool drawTheObj = false; // should we even try to draw an object?
+			bool isRotatable = false;
+
+			
+			int sprite = INFOBAR_SObjType_Token_ArrowheadDim;
+				/* SET COLOR */
+			
+			// tracks have many object types, but they use enums
+			// for objects that share enum values, they are instead placed then culled, then placed again with a unique number for that kind of object
+			// the unique id is how the objects can be identified when they exist
+			if(gTrackNum <= TRACK_NUM_ATLANTIS){
+				switch(gFocusableObjects[focusedObj]->ObjectIdentifierID){
+					case 1999:{
+						gGlobalColorFilter = (OGLColorRGB) {0.75,0.75,0.25};
+						gGlobalTransparency = 0.5f;
+						sprite = INFOBAR_SObjType_TimeBar;
+						scale /= 1.25f; // time bar is huge, so scale it down some
+						drawTheObj = true;
+						isRotatable = true;
+						break;
+					}
+					default:{
+						drawTheObj = false;
+						isRotatable = false;
+						break;
+					}
+				}
+				
+				// objects that were just culled may be null, so do not draw anything if so
+				if(drawTheObj){
+					if(isRotatable){
+						DrawSpriteWColors2(
+							SPRITE_GROUP_INFOBAR,
+							sprite,
+							x,
+							z,
+							scaleBasis,
+							scaleBasis,
+							rot,
+							INFOBAR_SPRITE_FLAGS,1.0f,1.0f,1.0f,1.0f);
+					}
+					else{
+						DrawSprite(SPRITE_GROUP_INFOBAR, sprite,
+							x, z, scaleBasis,
+							INFOBAR_SPRITE_FLAGS);
+					}
+				}
+			}
+		}
+		gGlobalColorFilter = (OGLColorRGB) {1,1,1};
+		gGlobalTransparency = 1.0f;
+	}
+	gGlobalColorFilter = (OGLColorRGB) {1,1,1};
+	gGlobalTransparency = 1.0f;
 }
 
 
@@ -886,42 +990,52 @@ static void Infobar_MovePlaceXtra(ObjNode* node){
 	
 	char buf[24]; // our buffer
 	int hash = (int)place;
+	
+	// predefine all common placements
+	char placeStrFirst[] = "1ST";
+	char placeStrSec[] = "2ND";
+	char placeStrThird[] = "3RD";
+	char placeStrTh[] = "TH";
+	// for now, TH placements have a space, as otherwise they break
 
 	if (special->displayedValue != hash)
 	{
-		if (hash <= 6)
+		if (hash <= 5) // <= 6th place
 		{
-			switch(hash){
-				case 1:{
-					snprintf(buf, sizeof(buf), "%d%s",
-							 place + 1,
-							 "st");
+			switch(place){
+				case 0:{ // first place
+					snprintf(buf, sizeof(buf), "%s",
+							 placeStrFirst);
+					break;
 				}
-				case 2:{
-					snprintf(buf, sizeof(buf), "%d%s",
-							 place + 1,
-							 "nd");
+				case 1:{ // second place
+					snprintf(buf, sizeof(buf), "%s",
+							 placeStrSec);
+					break;
 				}
-				case 3:{
-					snprintf(buf, sizeof(buf), "%d%s",
-							 place + 1,
-							 "rd");
+				case 2:{ // third place
+					snprintf(buf, sizeof(buf), "%s",
+							 placeStrThird);
+					break;
 				}
-				default:{
-					snprintf(buf,sizeof(buf),"%d%s",
-							 place + 1,"th");
+				default:{ // fourth+
+					snprintf(buf,sizeof(buf),"%u%s",
+							 place + 1,
+							 placeStrTh);
+					break;
 				}
 			}
 		}
 		else
 		{
-			snprintf(buf, sizeof(buf), "%d%s",
+			snprintf(buf, sizeof(buf), "%u%s",
 					 place + 1,
-					 "th");
+					 placeStrTh);
 		}
+		
 		TextMesh_Update(buf, kTextMeshAlignLeft, node);
 		
-		// wiggle the special lap counter
+		// wiggle
 		if (gCameraStartupTimer <= 0)					// only twitch once the race has started
 		{
 			bool gain = place < special->displayedValue;	// gain if rank--

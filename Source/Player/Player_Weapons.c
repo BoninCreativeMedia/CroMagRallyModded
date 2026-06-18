@@ -162,6 +162,7 @@ void ZapPlayers(int playerNum){
                 gPlayerInfo[curplay].zappedTimer = 5.0f;
                 gPlayerInfo[curplay].braking = true;
                 gPlayerInfo[curplay].gasPedalDown = false;
+				gPlayerInfo[curplay].health -= 0.01; // take away some health
             }
             
             if(!gPlayerInfo[curplay].isComputer && !gPlayerInfo[curplay].onThisMachine){
@@ -169,10 +170,11 @@ void ZapPlayers(int playerNum){
             }
         }
         else{
+			// in the event that the player is already zapped, take the zap away and give a boost instead
             DecCurrentPOWQuantity(curplay);
             
             if(gPlayerInfo[curplay].onThisMachine){
-                PlayAnnouncerSound(EFFECT_OHYEAH,false,0.5);
+                //PlayAnnouncerSound(EFFECT_OHYEAH,false,1.5);
                 PlayEffect3D(EFFECT_ZAP,&gPlayerInfo[playerNum].objNode->Coord);
             }
             
@@ -213,14 +215,15 @@ short		powType;
 
 	powType = gPlayerInfo[playerNum].powType;			// get current weapon type
 	
-	if(gPlayerInfo[playerNum].isComputer && gPlayerInfo[playerNum].vehicleType == CAR_TYPE_SUB){
+	// check for player sub (for stopping item throw crashes)
+	/*if(gPlayerInfo[playerNum].isComputer && gPlayerInfo[playerNum].vehicleType == CAR_TYPE_SUB){
 		if(gTrackNum != TRACK_NUM_ATLANTIS){
 			PlayerLaunchBottleRocket(playerNum, forwardThrow);
 			PlayerLaunchRomanCandle(playerNum);
 			PlayerLaunchTorpedo(playerNum);
 			return;
 		}
-	}
+	}*/
 
 	switch(powType)
 	{
@@ -231,7 +234,183 @@ short		powType;
 		case	POW_TYPE_OIL:
 		case	POW_TYPE_BIRDBOMB:
 		case	POW_TYPE_FREEZE:
-				PlayerThrowsWeapon(playerNum, forwardThrow);
+			// subs still cant use these items, so SKIP the skeleton checks altogether
+				if(gPlayerInfo[playerNum].vehicleType == CAR_TYPE_SUB){
+					// dont do animation or throwing checks in subs, as the player skeleton does not exist!
+					if (gPlayerInfo[playerNum].sex)
+						PlayEffect_Parms3D(EFFECT_THROW1 + RandomRange(0,2), &gCoord, NORMAL_CHANNEL_RATE + 0x5000, 1.5);
+					else
+						PlayEffect_Parms3D(EFFECT_THROW1 + RandomRange(0,2), &gCoord, NORMAL_CHANNEL_RATE, 1.5);
+						/* REMEMBER POW TYPE UNTIL ANIM IS READY TO CREATE BULLET */
+					gPlayerInfo[playerNum].powTypeBeingThrown = gPlayerInfo[playerNum].powType;
+						/* DEC THE INVENTORY */
+					DecCurrentPOWQuantity(playerNum);
+					ObjNode						*newObj,*head,*car; // init all variables here since they are all the same in the original methods
+					OGLVector2D	aimVec;
+					OGLVector2D targetVec;
+					float		bestAngle,r;
+					short		p,bestP;
+					
+					// actually throw the weapon as otherwise it is NEVER thrown by the MovePlayer_HeadSkeleton method
+					switch (gPlayerInfo[playerNum].powTypeBeingThrown) {
+						case POW_TYPE_FREEZE:
+								car = gPlayerInfo[playerNum].objNode;
+								head = gPlayerInfo[playerNum].headObj;
+									/********************/
+									/* MAKE BONE OBJECT */
+									/********************/
+								NewObjectDefinitionType def =
+								{
+									.group		= MODEL_GROUP_WEAPONS,
+									.type		= WEAPONS_ObjType_FreezeBullet,
+									.flags		= STATUS_BIT_AIMATCAMERA|STATUS_BIT_KEEPBACKFACES|STATUS_BIT_GLOW|STATUS_BIT_NOLIGHTING|STATUS_BIT_NOTEXTUREWRAP,
+									.slot		= PARTICLE_SLOT,
+									.moveCall	= MoveFreezeWeapon,
+									.scale		= 1
+								};
+								// no skeleton refs here
+								newObj = MakeNewDisplayGroupObject(&def);
+								if (newObj == nil)
+									return;
+								newObj->WhoThrew = (Ptr)car;														// remember who threw it
+										/* MAKE SHADOW */
+								AttachShadowToObject(newObj, SHADOW_TYPE_CIRCULAR, 4.0, 4.0, true);
+									/*****************/
+									/* SET IN MOTION */
+									/*****************/
+								SetThrowDeltas2(newObj, car, 1.0, true);
+								newObj->FreezeBombTimer = 1.7;
+								PlayEffect_Parms3D(EFFECT_SNOWBALL, &car->Coord, NORMAL_CHANNEL_RATE-0x4000, 4.0);
+								newObj->Coord.x = car->Coord.x;
+								newObj->Coord.y = car->Coord.y;
+								newObj->Coord.z = car->Coord.z;
+							break;
+						case POW_TYPE_OIL:
+							car = gPlayerInfo[playerNum].objNode;
+							head = gPlayerInfo[playerNum].headObj;
+								/***********************/
+								/* MAKE OIL PROJECTILE */
+								/***********************/
+							NewObjectDefinitionType defThree =
+							{
+								.group		= MODEL_GROUP_WEAPONS,
+								.type		= WEAPONS_ObjType_OilBullet,
+								.flags		= 0,
+								.slot		= 200,
+								.moveCall 	= MoveOilBullet,
+								.scale		= 1
+							};
+							// no skeleton refs here
+							newObj = MakeNewDisplayGroupObject(&defThree);
+							if (newObj == nil)
+								return;
+							newObj->Coord.x = car->Coord.x;
+							newObj->Coord.y = car->Coord.y;
+							newObj->Coord.z = car->Coord.z;
+									/* MAKE SHADOW */
+							AttachShadowToObject(newObj, SHADOW_TYPE_CIRCULAR, 2.0, 2.0, true);
+								/* SET IN MOTION */
+							SetThrowDeltas(newObj, car, .6, true);
+							newObj->WhoThrew = (Ptr)car;														// remember who threw it
+							break;
+						case POW_TYPE_BONE:
+								car = gPlayerInfo[playerNum].objNode;
+								head = gPlayerInfo[playerNum].headObj;
+									/********************/
+									/* MAKE BONE OBJECT */
+									/********************/
+								NewObjectDefinitionType defBone =
+								{
+									.group		= MODEL_GROUP_WEAPONS,
+									.type		= WEAPONS_ObjType_BoneBullet,
+									.flags		= STATUS_BIT_AIMATCAMERA|STATUS_BIT_KEEPBACKFACES|STATUS_BIT_NOLIGHTING|STATUS_BIT_ROTXZY|STATUS_BIT_NOTEXTUREWRAP,
+									.slot		= SLOT_OF_DUMB+2,
+									.moveCall	= MoveBoneWeapon,
+									.scale		= 1,
+								};
+								newObj = MakeNewDisplayGroupObject(&defBone);
+								if (newObj == nil)
+									return;
+							newObj->Coord.x = car->Coord.x;
+							newObj->Coord.y = car->Coord.y;
+							newObj->Coord.z = car->Coord.z;
+										/* MAKE SHADOW */
+								AttachShadowToObject(newObj, SHADOW_TYPE_CIRCULAR, 3.0, 3.0, true);
+									/*****************/
+									/* SET IN MOTION */
+									/*****************/
+								SetThrowDeltas(newObj, car, 1.0, true);
+								newObj->WhoThrew = (Ptr)car;														// remember who threw it
+							break;
+						case POW_TYPE_BIRDBOMB:
+							// birdbomb setup needs extra variables
+
+								car = gPlayerInfo[playerNum].objNode;
+								head = gPlayerInfo[playerNum].headObj;
+
+
+									/********************/
+									/* MAKE OBJECT */
+									/********************/
+
+								NewObjectDefinitionType defBirdBomb =
+								{
+									.moveCall 	= MoveBirdBomb,
+									.type 		= SKELETON_TYPE_BIRDBOMB, //JUNGLE_ObjType_EasterHead //SKELETON_TYPE_BIRDBOMB
+									.animNum 	= 0,
+									.flags 		= STATUS_BIT_NOLIGHTING,
+									.slot 		= SLOT_OF_DUMB+3,
+									.rot		= car->Rot.y,
+									.scale		= 1,
+								};
+								// no skeleton refs here
+								newObj = MakeNewSkeletonObject(&defBirdBomb);
+								// bird bomb uses animated skeleton so make sure it was made or else: FAIL!
+								if (newObj == nil)
+									DoFatalAlert("VehicleActivatePOW MakeBirdBomb: MakeNewSkeletonObject failed!");
+								newObj->Skeleton->AnimSpeed = 1.25f + (RandomFloat() * 2.1f); // was 2.0f
+								newObj->Coord.x = car->Coord.x;
+								newObj->Coord.y = car->Coord.y;
+								newObj->Coord.z = car->Coord.z;
+								newObj->Delta.y = car->Delta.y + 7400.0f; // birdbombs are too low when the sub throws it, so make it go higher up first before falling
+										/* MAKE SHADOW */
+								AttachShadowToObject(newObj, SHADOW_TYPE_CIRCULAR, 6.0, 6.0, true);
+								newObj->WhoThrew = (Ptr)car;														// remember who threw it
+											/**************************/
+											/* FIND BEST TARGET AHEAD */
+											/**************************/
+								r = newObj->Rot.y;														// calc aim vector
+								aimVec.x = -sin(r);
+								aimVec.y = -cos(r);
+								bestAngle = -1.0;
+								bestP = -1;
+								for (p = 0; p < gNumTotalPlayers; p++)									// check against all players
+								{
+									float	dot;
+									if (p == playerNum)													// dont attack the thrower!
+										continue;
+										/* SEE IF AHEAD */
+									targetVec.x = gPlayerInfo[p].coord.x - gPlayerInfo[playerNum].coord.x;		// calc vec from car to target
+									targetVec.y = gPlayerInfo[p].coord.z - gPlayerInfo[playerNum].coord.z;
+									FastNormalizeVector2D(targetVec.x, targetVec.y, &targetVec, false);
+									dot = OGLVector2D_Dot(&aimVec, &targetVec);							// calc angle between
+									if (dot < 0.0f)														// see if not aiming at it enough
+										continue;
+									if (dot < bestAngle)												// see if best aim so far
+										continue;
+										/* THIS IS THE BEST PICK SO FAR */
+									bestAngle = dot;
+									bestP = p;
+								}
+								newObj->TargetPlayer = bestP;
+							break;
+						default:
+							break;
+					}
+				}
+				else{
+					PlayerThrowsWeapon(playerNum, forwardThrow);
+				}
 				break;
 
 		case	POW_TYPE_ROMANCANDLE:
@@ -251,6 +430,8 @@ short		powType;
                 else{
                     PlayerLaunchTorpedo(playerNum);
                 }
+				if(gPlayerInfo[playerNum].powQuantity < 0)
+					gPlayerInfo[playerNum].powQuantity = 0; // prevent weird negative counts
 				break;
 
 		case	POW_TYPE_NITRO:
@@ -265,21 +446,21 @@ short		powType;
                 ZapPlayers(playerNum);
 			
 			if(gPlayerInfo[playerNum].powQuantity < 0)
-				gPlayerInfo[playerNum].powQuantity = 0;
+				gPlayerInfo[playerNum].powQuantity = 0; // prevent weird negative counts
 			break;
 		
 		case 	POW_TYPE_WHIRLWIND:
 			NoActionItem(playerNum);
 			CreateWhirlwind(playerNum);
 			if(gPlayerInfo[playerNum].powQuantity < 0)
-				gPlayerInfo[playerNum].powQuantity = 0;
+				gPlayerInfo[playerNum].powQuantity = 0; // prevent weird negative counts
 			break;
 		
 		case 	POW_TYPE_BEAM:
 			NoActionItem(playerNum);
 			ShootBeam(gPlayerInfo[playerNum].objNode);
 			if(gPlayerInfo[playerNum].powQuantity < 0)
-				gPlayerInfo[playerNum].powQuantity = 0;
+				gPlayerInfo[playerNum].powQuantity = 0; // prevent weird negative counts
 			break;
 		case 	POW_TYPE_INVISIBILITY:
 			if (gPlayerInfo[playerNum].invisibilityTimer <= 0.0f)
@@ -290,7 +471,7 @@ short		powType;
 			NoActionItem(playerNum);
 			
 			if(gPlayerInfo[playerNum].powQuantity < 0)
-				gPlayerInfo[playerNum].powQuantity = 0;
+				gPlayerInfo[playerNum].powQuantity = 0; // prevent weird negative counts
 			break;
 		case 	POW_TYPE_STICKY_TIRES:
 			if (gPlayerInfo[playerNum].stickyTiresTimer <= 0.0f)
@@ -300,7 +481,7 @@ short		powType;
 			SetStickyTires(playerNum);
 			NoActionItem(playerNum);
 			if(gPlayerInfo[playerNum].powQuantity < 0)
-				gPlayerInfo[playerNum].powQuantity = 0;
+				gPlayerInfo[playerNum].powQuantity = 0; // prevent weird negative counts
 			break;
 		case 	POW_TYPE_SUPER_SUSPENSION:
 			if (gPlayerInfo[playerNum].superSuspensionTimer <= 0.0f)
@@ -310,7 +491,7 @@ short		powType;
 			SetSuspensionPOW(playerNum);
 			NoActionItem(playerNum);
 			if(gPlayerInfo[playerNum].powQuantity < 0)
-				gPlayerInfo[playerNum].powQuantity = 0;
+				gPlayerInfo[playerNum].powQuantity = 0; // prevent weird negative counts
 			break;
 		case 	POW_TYPE_CUSTOM:
 			NoActionItem(playerNum);
@@ -332,36 +513,58 @@ void ActivateNitroPOW(short playerNum)
 {
 	DecCurrentPOWQuantity(playerNum);
     
-    // nitro now is place dependent and one per use
-    // CPUs already get free nitro, so they don't get to choose when they get nitro power
+    // nitro now is place dependent
+    // CPUs already get free nitro, so they don't get to choose when they get nitro power, except in 'battle mode'
     if(gPlayerInfo[playerNum].isComputer){
+		if(gGameModeIsForCPUs && gPlayerInfo[playerNum].health < 1.0f){
+			gPlayerInfo[playerNum].nitroTimer = NITRO_DURATION;
+		}
         return;
     }
+	
+	short randomPitch = RandomRange(0, 3); // randomize the sound of zoooOOOOOOOM!
     
-    if(gPlayerInfo[playerNum].place == 1){
-        gPlayerInfo[playerNum].nitroTimer = NITRO_DURATION;        // give player more nitro
-    }
-    else if(gPlayerInfo[playerNum].place == 2){
-        gPlayerInfo[playerNum].nitroTimer = 7.0f;
-    }
-    else if(gPlayerInfo[playerNum].place == 3){
-        gPlayerInfo[playerNum].nitroTimer = 9.0f;
-    }
-    else if(gPlayerInfo[playerNum].place == 4){
-        gPlayerInfo[playerNum].nitroTimer = 12.0f;
-    }
-    else if(gPlayerInfo[playerNum].place == 5){
-        gPlayerInfo[playerNum].nitroTimer = 15.0f;
-    }
-    else if(gPlayerInfo[playerNum].place == 6){
-        gPlayerInfo[playerNum].nitroTimer = 20.0f;
-    }
-    else{
-        gPlayerInfo[playerNum].nitroTimer = NITRO_DURATION + RandomRange(2.0f,5.0f);
-    }
+	if(gPlayerInfo[playerNum].nitroTimer <= 0.0f){
+		if(gPlayerInfo[playerNum].place == 1){
+			gPlayerInfo[playerNum].nitroTimer = NITRO_DURATION;        // give player more nitro
+		}
+		else if(gPlayerInfo[playerNum].place == 2){
+			gPlayerInfo[playerNum].nitroTimer = 6.0f;
+		}
+		else if(gPlayerInfo[playerNum].place == 3){
+			gPlayerInfo[playerNum].nitroTimer = 7.0f;
+		}
+		else if(gPlayerInfo[playerNum].place == 4){
+			gPlayerInfo[playerNum].nitroTimer = 10.0f;
+		}
+		else if(gPlayerInfo[playerNum].place == 5){
+			gPlayerInfo[playerNum].nitroTimer = 15.0f;
+		}
+		else if(gPlayerInfo[playerNum].place == 6){
+			gPlayerInfo[playerNum].nitroTimer = 20.0f;
+		}
+		else{
+			gPlayerInfo[playerNum].nitroTimer = (float)gPlayerInfo[playerNum].place + (NITRO_DURATION + RandomRange(40.0f,50.0f));
+		}
+	}
+	else{
+		gPlayerInfo[playerNum].nitroTimer += 2.0f; // add on to the players' time if they have some left
+	}
 
-	PlayEffect_Parms3D(EFFECT_NITRO, &gPlayerInfo[playerNum].coord, NORMAL_CHANNEL_RATE, 1.5);
-
+	switch(randomPitch){
+		case 1:{
+			PlayEffect_Parms3D(EFFECT_NITRO, &gPlayerInfo[playerNum].coord, LOW_CHANNEL_RATE, 1.0);
+			break;
+		}
+		case 2:{
+			PlayEffect_Parms3D(EFFECT_NITRO, &gPlayerInfo[playerNum].coord, HIGH_CHANNEL_RATE, 1.0);
+			break;
+		}
+		default:{
+			PlayEffect_Parms3D(EFFECT_NITRO, &gPlayerInfo[playerNum].coord, NORMAL_CHANNEL_RATE, 1.5);
+			break;
+		}
+	}
 }
 
 
@@ -380,12 +583,12 @@ static void PlayerThrowsWeapon(short playerNum, Boolean forwardThrow)
     
     bool unsafe = false;
 
-    if(pinfo[playerNum].vehicleType == CAR_TYPE_SUB){
+    /*if(pinfo[playerNum].vehicleType == CAR_TYPE_SUB){
 		printf("Cannot do throwing animation on subs. \n");
         unsafe = true;
 		return;
-    }
-    
+    }*/
+	
     if(unsafe == false){
         if ((head->Skeleton->AnimNum != PLAYER_ANIM_THROWFORWARD) && (head->Skeleton->AnimNum != PLAYER_ANIM_THROWBACKWARD))
         {
@@ -419,8 +622,7 @@ static void PlayerThrowsWeapon(short playerNum, Boolean forwardThrow)
             DecCurrentPOWQuantity(playerNum);
         }
         else if(pinfo->powTypeBeingThrown == POW_TYPE_OIL || pinfo->powTypeBeingThrown == POW_TYPE_BONE || pinfo->powTypeBeingThrown == POW_TYPE_FREEZE || pinfo->powTypeBeingThrown == POW_TYPE_BIRDBOMB){
-            //pinfo->powTypeBeingThrown = pinfo->powType;
-            pinfo->invisibilityTimer = 5.0f;
+            pinfo->powTypeBeingThrown = pinfo->powType;
             DecCurrentPOWQuantity(playerNum);
         }
         else{
@@ -1797,7 +1999,7 @@ static const OGLPoint3D	nose = {0,0,-100};
     }
     else{ // this is considered an announcer sound so it respects the silence setting
 		if(!gGamePrefs.silenceAnnouncer){
-			PlayEffect_Parms3D(EFFECT_OHYEAH, &def.coord, NORMAL_CHANNEL_RATE, 3);
+			//PlayEffect_Parms3D(EFFECT_OHYEAH, &def.coord, NORMAL_CHANNEL_RATE, 3);
 		}
     }
 }
@@ -2362,6 +2564,8 @@ static void MoveWhirlwindHazard(ObjNode *theNode)
 				playerObj->Delta.y += 5400.0f * gFramesPerSecondFrac; // weaker up delta
 
 				playerObj->DeltaRot.y += 3.0f * gFramesPerSecondFrac; // the weapon form is weaker than the track hazard
+				
+				
 			}
 			
 			MakeFireExplosion(gCoord.x, gCoord.z, &gDelta);
@@ -2478,7 +2682,10 @@ ObjNode	*newObj;
 		.scale		= 2.0
 	};
 	
-	FindCoordOnJointAtFlagEvent(head, 5, &gGunNozzelOff, &def.coord); // ?
+	// prevent crashes if missing skeleton or in a sub
+	if(gPlayerInfo[playerNum].vehicleType != CAR_TYPE_SUB && gPlayerInfo[playerNum].objNode->Skeleton != nil){
+		FindCoordOnJointAtFlagEvent(head, 5, &gGunNozzelOff, &def.coord); // ?
+	}
 
 	newObj = MakeNewDisplayGroupObject(&def); // make the display model (the thing you see which is also the 'object' in question that is the 'weapon')
 	

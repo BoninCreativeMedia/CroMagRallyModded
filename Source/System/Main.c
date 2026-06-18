@@ -1178,6 +1178,8 @@ static void InitArea(void)
 OGLSetupInputType	viewDef;
 short				numPanes;
 
+	gSpecialObject = nil; // the special object should be reset to null as otherwise it points to memory that will change
+	
 	switch(gTrackNum)
 	{
 		case	TRACK_NUM_DESERT:

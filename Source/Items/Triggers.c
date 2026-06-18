@@ -363,10 +363,6 @@ float			heightOff;
 				break;
 		}
 	}
-	
-	//printf("AddPOW has -> PowType: %u PowTypeObj: %u\n",powType,powTypeObject);
-	
-
 	NewObjectDefinitionType def =
 	{
 		.group		= MODEL_GROUP_GLOBAL,
@@ -575,7 +571,7 @@ Boolean	thud = false;
                 gPlayerInfo[playerNum].powQuantity = RandomRange(1,5);
             }
             else{
-                gPlayerInfo[playerNum].powType = POW_TYPE_TORPEDO;
+                //gPlayerInfo[playerNum].powType = POW_TYPE_TORPEDO; this was here to prevent a crash, but that is now handled by the throwing section of the code
                 gPlayerInfo[playerNum].powQuantity = RandomRange(1,2);
             }
         }
@@ -591,6 +587,8 @@ Boolean	thud = false;
 		// dont play pow collected sounds on machines that are not this machine and didnt collect the pow!
 		if (gPlayerInfo[playerNum].onThisMachine && (!gPlayerInfo[playerNum].isComputer) && (!gAnnouncedPOW[powType]))
 		{
+			float randomizedSelector = 0.8f + RandomFloat() * 4.2f;
+			
 			// old method was not working with custom or randomized items, so it was replaced with a switch-case
 			switch(powType){
 				case POW_TYPE_BONE:{
@@ -630,8 +628,6 @@ Boolean	thud = false;
 					break;
 				}
 				default: {
-					float randomizedSelector = 0.8f + RandomFloat() * 3.2f;
-					
 					if(randomizedSelector <= 1.0f){
 						PlayAnnouncerSound(EFFECT_GOODJOB,false, .4);
 					}
@@ -713,7 +709,7 @@ OGLPoint3D		where;
         def.scale = 2.0;
     }
 	else if(gTrackNum == TRACK_NUM_ICE || gTrackNum == TRACK_NUM_DESERT){
-		def.scale = RandomFloat() * 2.0;
+		def.scale = 1.57;
 	}
     
 	newObj = MakeNewDisplayGroupObject(&def);
@@ -1181,12 +1177,16 @@ short    playerNum;
 
             /* ANNOUNCE IT */
 
-    if (gPlayerInfo[playerNum].zappedTimer <= 0.0f)
-        if (gPlayerInfo[playerNum].onThisMachine && (!gPlayerInfo[playerNum].isComputer))
-            PlayAnnouncerSound(EFFECT_GOTTAHURT,false, .5);
+	if (gPlayerInfo[playerNum].onThisMachine && (!gPlayerInfo[playerNum].isComputer))
+		PlayAnnouncerSound(EFFECT_GOTTAHURT,false, .5);
 
 
     gPlayerInfo[playerNum].zappedTimer = 5.0;                // set duration
+	
+	// subs do not stop when zapped, so immobilize them instead
+	if(gPlayerInfo[playerNum].vehicleType == CAR_TYPE_SUB){
+		gPlayerInfo[playerNum].submarineImmobilized = 5.0;
+	}
 
 
     PlayEffect_Parms3D(EFFECT_ZAP, &theNode->Coord, NORMAL_CHANNEL_RATE, 2.0);

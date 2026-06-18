@@ -23,6 +23,10 @@ extern int gMyState_ProjectionType;
 static void FlushObjectDeleteQueue(void);
 static void DrawCollisionBoxes(ObjNode *theNode, Boolean old);
 static void DrawPathVec(short p);
+static void GeneralBeamAttack(ObjNode *theNode,short playerNum,float dist);
+
+
+
 
 
 /****************************/
@@ -106,12 +110,12 @@ unsigned long flags = newObjDef->flags;
 
 	if (newObjDef->slot <= 0)
 	{
-		printf("%s: Slot is %d, are you sure?\n", __func__, newObjDef->slot);
+		printf("%s: Slot is %d, are you sure this is right?\n", __func__, newObjDef->slot);
 	}
 
 	if (newObjDef->scale == 0.0f)
 	{
-		printf("%s: Scale is 0, are you sure?\n", __func__);
+		printf("%s: Scale is 0, are you sure this is right?\n", __func__);
 	}
 
 
@@ -388,6 +392,142 @@ MOMatrixObject			*transObject;
 //============================================================================================================
 
 #pragma mark ----- OBJECT PROCESSING ------
+
+static void GeneralBeamAttack(ObjNode *object, short playerNum, float dist)
+{
+int		numSegments,particleGroup, i,p, particlesPerSegment;
+float	x,y,z;
+OGLPoint3D	endPoints[20];
+OGLVector3D	boltVector;
+NewParticleGroupDefType	groupDef;
+NewParticleDefType	newParticleDef;
+OGLVector3D			d;
+OGLPoint3D			pt;
+
+	x = object->Coord.x;
+	y = object->Coord.y + 1000.0f;
+	z = object->Coord.z;
+
+	numSegments = dist * .005;									// calc # bolt segments based on distance to player
+	if (numSegments > 20)
+		numSegments = 20;
+	if (numSegments < 2)
+		numSegments = 2;
+
+		/***********************/
+		/* CALCULATE ENDPOINTS */
+		/***********************/
+
+		/* CALC VECTOR FROM GODDESS TO PLAYER */
+
+	boltVector.x = (gPlayerInfo[playerNum].coord.x + RandomFloat2() * 300.0f) - x;
+	boltVector.y = gPlayerInfo[playerNum].coord.y - y;
+	boltVector.z = (gPlayerInfo[playerNum].coord.z + RandomFloat2() * 300.0f) - z;
+
+	boltVector.x /= (float)(numSegments-1);							// divide vector length for multiple segments
+	boltVector.y /= (float)(numSegments-1);
+	boltVector.z /= (float)(numSegments-1);
+
+
+		/* SET STARTING POINT */
+
+	endPoints[0].x = object->Coord.x;
+	endPoints[0].y = object->Coord.y + 1000.0f;
+	endPoints[0].z = object->Coord.x;
+
+
+		/* CALC INTERMEDIATE & END POINTS */
+
+	for (i = 1; i < numSegments; i++)
+	{
+		x += boltVector.x;										// calc linear endpoint value
+		y += boltVector.y;
+		z += boltVector.z;
+
+		endPoints[i].x = x + RandomFloat2() * 100.0f;			// randomize it
+		endPoints[i].y = y + RandomFloat2() * 100.0f;
+		endPoints[i].z = z + RandomFloat2() * 100.0f;
+	}
+
+
+		/****************************************/
+		/* CREATE PARTICLES ALONG BOLT SEGMENTS */
+		/****************************************/
+
+				/* MAKE NEW PARTICLE GROUP */
+
+	groupDef.magicNum				= 0;
+	groupDef.type					= PARTICLE_TYPE_FALLINGSPARKS;
+	groupDef.flags					= 0;
+	groupDef.gravity				= 0;
+	groupDef.magnetism				= 0;
+	groupDef.baseScale				= 25;
+	groupDef.decayRate				=  .6;
+	groupDef.fadeRate				= 1.0;
+	groupDef.particleTextureNum		= PARTICLE_SObjType_GreenFire;
+	groupDef.srcBlend				= GL_SRC_ALPHA;
+	groupDef.dstBlend				= GL_ONE;
+	particleGroup 					= NewParticleGroup(&groupDef);
+	if (particleGroup == -1)
+		return;
+
+				/* BUILD PARTICLES */
+
+	particlesPerSegment = MAX_PARTICLES / numSegments;
+
+	for (i = 0; i < (numSegments-1); i++)											// do each segment
+	{
+		pt.x = endPoints[i].x;															// get start coord of segment
+		pt.y = endPoints[i].y;
+		pt.z = endPoints[i].z;
+
+		boltVector.x = (endPoints[i+1].x - pt.x) / particlesPerSegment;				// calc vector to next endpoint
+		boltVector.y = (endPoints[i+1].y - pt.y) / particlesPerSegment;
+		boltVector.z = (endPoints[i+1].z - pt.z) / particlesPerSegment;
+
+		for (p = 0; p < particlesPerSegment; p++)
+		{
+			d.x = RandomFloat2() * 40.0f;
+			d.y = RandomFloat2() * 40.0f;
+			d.z = RandomFloat2() * 40.0f;
+
+
+			newParticleDef.groupNum		= particleGroup;
+			newParticleDef.where		= &pt;
+			newParticleDef.delta		= &d;
+			newParticleDef.scale		= RandomFloat() + 1.0f;
+			newParticleDef.rotZ			= 0;
+			newParticleDef.rotDZ		= 0;
+			newParticleDef.alpha		= 1.0;
+			AddParticleToGroup(&newParticleDef);
+
+			pt.x += boltVector.x;
+			pt.y += boltVector.y;
+			pt.z += boltVector.z;
+		}
+	}
+
+		/*****************************/
+		/* PUT EXPLOSION AT ENDPOINT */
+		/*****************************/
+
+	pt = endPoints[numSegments-1];
+
+	MakeSparkExplosion(pt.x, pt.y, pt.z, 500.0, PARTICLE_SObjType_WhiteSpark);
+	BlastCars(-1, pt.x, pt.y, pt.z, 300.0);
+
+
+		/* PLAY CANNON SOUND AT IMPACT POINT */
+
+	PlayEffect_Parms3D(EFFECT_CANNON, &pt, NORMAL_CHANNEL_RATE * 3/4, 2.0f);
+
+
+		/* PLAY QUIETER CANNON SOUND AT ORIGIN */
+		// Cannon sound has steep volume falloff, so we may not hear impact sound if standing close to goddess
+
+	PlayEffect_Parms3D(EFFECT_CANNON, &object->Coord, NORMAL_CHANNEL_RATE * 3/4, 0.66f);
+}
+
 
 
 /*******************************  MOVE OBJECTS **************************/
@@ -1055,18 +1195,98 @@ float	x,y,z;
 }
 
 
-
-/********************* MOVE STATIC OBJECT **********************/
-
-void MoveStaticObject(ObjNode *theNode)
-{
-
+void MoveEgyptHeadObject(ObjNode *theNode){
 	if (TrackTerrainItem(theNode))							// just check to see if it's gone
 	{
 		DeleteObject(theNode);
 		return;
 	}
+	
+	// spin mode, which makes everything spin. for no reason.
+	if(gGamePrefs.spinAroundMode){
+		if(theNode->Type == EGYPT_ObjType_Sphinx){
+			float yRot = theNode->Rot.y;
+			float newYRot = yRot;
+			
+			yRot = TurnObjectTowardTarget(theNode,&gCoord,gPlayerInfo[0].coord.x,gPlayerInfo[0].coord.z,1,false);
+			newYRot = GAME_LERP(theNode->Rot.y,yRot,0.0015f);
+			
+			theNode->Rot.y = newYRot;
+		}
+		else{
+			theNode->Rot.y += gFramesPerSecondFrac * 0.571831f;
+		}
+		UpdateObjectTransforms(theNode);
+	}
+	else{
+		// spin mode off, assume normal gameplay and apply feature-specific goodies
+		if(theNode->Type == EGYPT_ObjType_Sphinx){
+			float distanceFromSphinx = 10000.0f;
+			short playerNumToFollow = -1;
+			float yRot = theNode->Rot.y;
+			float newYRot = 0.0f;
+			
+			// the sphinx follows the leading player, SPEED UP!
+			if(gGamePrefs.difficulty == DIFFICULTY_HARD){
+				for(int p = 0; p < gNumTotalPlayers; p++){
+					distanceFromSphinx = CalcDistance3D(theNode->Coord.x, theNode->Coord.y, theNode->Coord.z, gPlayerInfo[p].coord.x, gPlayerInfo[p].coord.y, gPlayerInfo[p].coord.z);
+					
+					if(gPlayerInfo[p].lapNum > 1){
+						if(gPlayerInfo[p].place == 0){
+							playerNumToFollow = p;
+							break;
+						}
+					}
+					else{
+						if(gPlayerInfo[p].place <= 2){
+							playerNumToFollow = p;
+							break;
+						}
+					}
+				}
+				
+				if(playerNumToFollow != -1){
+					yRot = TurnObjectTowardTarget(theNode,&gCoord,gPlayerInfo[playerNumToFollow].coord.x,gPlayerInfo[playerNumToFollow].coord.z,1,false); // get the new angle
+					newYRot = GAME_LERP(theNode->Rot.y,yRot,0.515f); // lerp to the new angle from the old one
+					
+					theNode->Rot.y = newYRot + 90.0f;
+					
+					theNode->Coord.x = GAME_LERP(theNode->Coord.x, gPlayerInfo[playerNumToFollow].coord.x,gFramesPerSecondFrac / 1.7f);
+					theNode->Coord.y = GAME_LERP(theNode->Coord.y, gPlayerInfo[playerNumToFollow].coord.y,gFramesPerSecondFrac / 1.3f);
+					theNode->Coord.z = GAME_LERP(theNode->Coord.z, gPlayerInfo[playerNumToFollow].coord.z,gFramesPerSecondFrac / 1.7f);
+				}
+				
+				UpdateObjectTransforms(theNode);
+				
+				// attack the closest player (if below the required range of the beam attack)
+				if(distanceFromSphinx < 2795.3721791f){
+					GeneralBeamAttack(theNode,playerNumToFollow,distanceFromSphinx);
+				}
+			}
+		}
+	}
+	
+	UpdateShadow(theNode);
+}
 
+
+
+/********************* MOVE STATIC OBJECT **********************/
+
+void MoveStaticObject(ObjNode *theNode)
+{
+	if (TrackTerrainItem(theNode))							// just check to see if it's gone
+	{
+		DeleteObject(theNode);
+		return;
+	}
+	
+	if(gGamePrefs.spinAroundMode){
+		theNode->Rot.y += gFramesPerSecondFrac * 0.97231f;
+		theNode->Coord.y = (theNode->InitCoord.y) + sinf(theNode->Rot.y) * 200.0f;
+		UpdateObjectTransforms(theNode);
+	}
+	
 	UpdateShadow(theNode);										// prime it
 }
 
@@ -1093,15 +1313,27 @@ void MoveCycloramaObject(ObjNode *theNode){}
 
 void MoveMoaiHeadObject(ObjNode *theNode)
 {
-    
     if (TrackTerrainItem(theNode)){
         DeleteObject(theNode);
         return;
     }
-    
-    theNode->Rot.y += gFramesPerSecondFrac * 2.0f;
+	
+	if(gGamePrefs.spinAroundMode){
+		theNode->Rot.y += gFramesPerSecondFrac * 2.0f;
+	}
+	else{
+		// only do this at start of race
+		if(gStartingLightTimer <= 3.0f && !(gStartingLightTimer <= 0.0f)){
+			// slowly turn towards the direction we want
+			theNode->Rot.y = GAME_LERP(theNode->Rot.y,TurnObjectTowardTarget(theNode,&gCoord,gPlayerInfo[0].coord.x, gPlayerInfo[0].coord.z,1,false),0.01);
+		}
+		
+		if(gPlayerInfo[0].lapNum >= 2 && gPlayerInfo[0].place == 0){
+			theNode->Rot.y += gFramesPerSecondFrac * 2.0f;
+		}
+	}
+	
     UpdateObjectTransforms(theNode);
-
     UpdateShadow(theNode);
 }
 
@@ -1111,6 +1343,10 @@ void MoveTreeDancingObject(ObjNode *theNode)
         DeleteObject(theNode);
         return;
     }
+	
+	if(gGamePrefs.spinAroundMode){
+		theNode->Rot.y += gFramesPerSecondFrac * 1.9f;
+	}
     
     if(RandomRange(0.01, 5.01) <= 2.31){
         theNode->TreeDanceBob += gFramesPerSecondFrac * (1.25f - RandomRange(0.11,0.35));
@@ -1120,7 +1356,7 @@ void MoveTreeDancingObject(ObjNode *theNode)
     if(theNode->Scale.y < 1.0f){
         theNode->Scale.y = 1.0001f;
     }
-    
+	
     UpdateObjectTransforms(theNode);
     UpdateShadow(theNode);
 }

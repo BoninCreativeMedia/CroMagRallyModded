@@ -875,3 +875,43 @@ void Atlas_DrawString2(
 
 	OGL_PopState();									// restore state
 }
+
+void Atlas_DrawStringWColor2(
+								  int groupNum,
+							   const char* text,
+							   float x,
+							   float y,
+							   float scaleX,
+							   float scaleY,
+							   float rot,
+							   uint32_t flags,float red,float green,float blue,float alpha){
+		/* SET STATE */
+
+	OGL_PushState();								// keep state
+
+	if (!(flags & kTextMeshKeepCurrentProjection))
+	OGL_SetProjection(kProjectionType2DOrthoCentered);
+
+	OGL_DisableLighting();
+
+	glDisable(GL_CULL_FACE);
+	glDisable(GL_DEPTH_TEST);
+
+	if (flags & kTextMeshGlow)
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+
+	glTranslatef(x,y,0);
+	glScalef(scaleX, scaleY, 1);					// Assume ortho projection
+
+	if (rot != 0.0f)
+	glRotatef(OGLMath_RadiansToDegrees(rot), 0, 0, 1);											// remember:  rotation is in degrees, not radians!
+
+	glColor4f(red,green,blue,alpha); // set colors before draw
+	
+	Atlas_ImmediateDraw(groupNum, text, flags);
+
+	/* CLEAN UP */
+	glColor4f(1,1,1,1); // switch back to normal colors
+
+	OGL_PopState();									// restore state
+}

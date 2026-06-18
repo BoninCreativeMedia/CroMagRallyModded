@@ -21,6 +21,7 @@ static void MoveBubbleGenerator(ObjNode *theNode);
 static void MoveVolcano(ObjNode *theNode);
 static void MovePolarBear(ObjNode *theNode);
 static void MoveViking(ObjNode *theNode);
+static void MoveSplineItem(ObjNode *theNode);
 
 
 /****************************/
@@ -31,12 +32,20 @@ static void MoveViking(ObjNode *theNode);
 
 #define	BEAR_SCALE			3.0f
 #define	VIKING_SCALE		1.6f
+#define MAX_FOCUSED_OBJECTS 16 // items that can display on the map (focused)
+#define	SPLINE_POWType			Special[0]			// powerup type
+#define	SPLINE_POWHiddenTimer	SpecialF[0]
+#define	SPLINE_POWHidden		Flag[0]
 
 /*********************/
 /*    VARIABLES      */
 /*********************/
 
 ObjNode	*gCycloramaObj = nil;
+ObjNode		*gSpecialObject = nil;// special object for map
+
+ObjNode	*gFocusableObjects[MAX_FOCUSED_OBJECTS];// objects that can be focused on
+short gNumFocusedObjects = 0;// number of objects that have been focused on (this is an index)
 
 
 /********************* INIT ITEMS MANAGER *************************/
@@ -45,11 +54,14 @@ void InitItemsManager(void)
 {
 int	i;
 	gCycloramaObj = CreateCyclorama();
+	
+	gCycloramaObj->ObjectIdentifierID = 1998; // the cyclorama unique object type identification
 
 	for (i = 0; i < MAX_POW_TYPES; i++)
 		gAnnouncedPOW[i] = false;
 
 	gNumTorches = 0;
+	gNumFocusedObjects = 0;
 }
 
 void MoveCycObject(ObjNode *theNode){
@@ -138,6 +150,7 @@ ObjNode* CreateCyclorama(void)
 		.moveCall	= MoveCycObject,
 		.rot		= 0,
 		.scale		= gGameView->yon * .99f, // was .99f
+		.numID		= 1998,
 	};
 
 	return MakeNewDisplayGroupObject(&def);
@@ -227,15 +240,17 @@ static const float diameter[] =
 		.moveCall 	= MoveFinishLineCreteObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[0] * (1.0f/8.0f)),
 		.scale 	    = 1,
+		.numID	= 1999, // id of all starting lines
 	};
 	def.coord.y 	= y = GetMinTerrainY(x,z, def.group, def.type, 1.0),
 	
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
+	
+	newObj->ObjectIdentifierID = 1999;// in this context it is used as an id for when it is culled and removed from memory, a consistent id
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
 
 	switch(gTrackNum)
 	{
@@ -354,10 +369,11 @@ static const float diameter[] =
 	}
 
 
-
-
-
-
+	// add the finish line object to the focus list
+	if(gNumFocusedObjects < MAX_FOCUSED_OBJECTS){
+		gFocusableObjects[gNumFocusedObjects] = newObj;
+		gNumFocusedObjects++;
+	}
 
 	return(true);													// item was added
 }
@@ -456,6 +472,7 @@ Boolean	isSolid = itemPtr->parm[3] & 1;
 		.moveCall 	= MoveTreeDancingObject, // was MoveStaticObject
 		.rot 		= 0,
 		.scale 		= 1.0 + RandomFloat() * .3f,
+		.numID		= 10
 	};
     
     if(itemPtr->parm[0] > 1){
@@ -473,6 +490,8 @@ Boolean	isSolid = itemPtr->parm[3] & 1;
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
+	
+	newObj->ObjectIdentifierID = 10; // 10 is the id for all 'objects' of type 'tree'
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
 
@@ -515,13 +534,15 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[0] * (1.0f/8.0f)),
 		.scale 		= 1.0,
+		.numID		= 32,
 	};
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 32;
+	
 	return(true);													// item was added
 }
 
@@ -548,21 +569,23 @@ ObjNode	*newObj;
 		.moveCall 	= MoveMoaiHeadObject, // was MoveStaticObject
 		.rot 		= (float)itemPtr->parm[0] / 8.0f * PI2,
 		.scale 		= 1.0,
+		.numID		= 100,
 	};
-	def.coord.y 	= GetMinTerrainY(x,z, def.group, def.type, 1.0),
-    def.scale = RandomFloat() * 3.5f - (sin(1.0f) * 1.57f) - (RandomFloat() * 2.15f);
+	
+	def.coord.y 	= GetMinTerrainY(x,z, def.group, def.type, 1.0);
+    //def.scale = RandomFloat() * 3.5f - (sin(1.0f) * 1.57f) - (RandomFloat() * 2.15f);
     if(def.scale < 0.9f){
         def.scale = 0.9f;
     }
     
-    def.rot += RandomFloat() * 359.0f;
+    //def.rot += RandomFloat() * 359.0f;
     
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 100; // set the object type id
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
@@ -696,6 +719,7 @@ short	type = itemPtr->parm[0];
 		.slot		= notSolid? (SLOT_OF_DUMB+2): 90,
 		.rot 		= 0,
 		.scale 		= 1.0,
+		.numID		= 11,
 	};
     def.coord.y 	= GetMinTerrainY(x,z, def.group, def.type, 1.0); // edited
     
@@ -722,8 +746,9 @@ short	type = itemPtr->parm[0];
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
-
+	
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
+	newObj->ObjectIdentifierID = 11; 								// set pillar object id
 
 			/* SET COLLISION STUFF */
 
@@ -761,6 +786,7 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= 0,
 		.scale 		= 1.0,
+		.numID		= 101,
 	};
 	def.coord.y 	= GetMinTerrainY(x,z, def.group, def.type, 1.0),
 	newObj = MakeNewDisplayGroupObject(&def);
@@ -768,7 +794,7 @@ ObjNode	*newObj;
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 101; 								// set pylon object id
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
@@ -785,6 +811,7 @@ Boolean AddBoat(TerrainItemEntryType *itemPtr, long  x, long z)
 {
 ObjNode	*newObj;
 Boolean	collision = true;
+	Boolean failedBoatCreation = false;
 	
 	// do not allow certain objects to ever appear in 'battle' modes
 	if(gGameModeIsForCPUs && gGameMode == GAME_MODE_SURVIVAL){
@@ -800,6 +827,20 @@ Boolean	collision = true;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[1] * (1.0f/8.0f)),
 		.scale 		= 1.0,
+		.numID		= 102,
+	};
+	
+	// illegal boat type or track? no problem, just place a powerup instead
+	NewObjectDefinitionType defNoBoatLoaded =
+	{
+		.group 		= MODEL_GROUP_GLOBAL,
+		.type		= GLOBAL_ObjType_BonePOW,
+		.coord		= {x, GetTerrainY(x,z), z},
+		.flags 		= gAutoFadeStatusBits,
+		.moveCall 	= MoveStaticObject,
+		.rot 		= PI2 * ((float)itemPtr->parm[1] * (1.0f/8.0f)),
+		.scale 		= 1.0,
+		.numID		= 2000,// the object type id for powerups
 	};
 
 	switch(gTrackNum)
@@ -824,7 +865,9 @@ Boolean	collision = true;
 				break;
 
 		default:
-				DoFatalAlert("Can't AddBoat in track %d!", gTrackNum);
+			def = defNoBoatLoaded;
+			failedBoatCreation = true;
+				//DoFatalAlert("Can't AddBoat in track %d!", gTrackNum);
 	}
 
 	if (collision)
@@ -854,6 +897,13 @@ Boolean	collision = true;
 		newObj->ColorFilter.g = .8;
 		newObj->ColorFilter.b = 1.0;
 
+	}
+	
+	if(failedBoatCreation){
+		newObj->ObjectIdentifierID = 2000; // item pow id
+	}
+	else{
+		newObj->ObjectIdentifierID = 102; // boat object id
 	}
 
 	return(true);													// item was added
@@ -901,6 +951,7 @@ static const short types[NUM_TRACKS][2] =
 		.moveCall 	= MoveStaticObject,
 		.rot 		= itemPtr->parm[1] * (PI/4),
 		.scale 		= 1.0,
+		.numID		= 103,
 	};
 	def.coord.y 	= GetMinTerrainY(x,z, def.group, def.type, 1.0);
 	newObj = MakeNewDisplayGroupObject(&def);
@@ -913,6 +964,7 @@ static const short types[NUM_TRACKS][2] =
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
 	newObj->CBits			= CBITS_ALLSOLID;
+	newObj->ObjectIdentifierID = 103; // statue object id
 
 	if (gTrackNum == TRACK_NUM_CRETE)
 		CreateCollisionBoxFromBoundingBox_Rotated(newObj, 1, 1);
@@ -938,9 +990,10 @@ ObjNode	*newObj;
 		.coord.y 	= GetTerrainY(x,z) - 100.0f,
 		.flags 		= gAutoFadeStatusBits,
 		.slot 		= 50,
-		.moveCall 	= MoveStaticObject,
+		.moveCall 	= MoveEgyptHeadObject,
 		.rot 		= itemPtr->parm[0] * (PI/2),
 		.scale 		= 1.0,
+		.numID		= 104,
 	};
     
     def.scale *= 2; // due to terrain changes, had to upscale a bit
@@ -948,9 +1001,14 @@ ObjNode	*newObj;
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
+	else{
+		if(gGamePrefs.difficulty == DIFFICULTY_HARD){
+			gSpecialObject = newObj;
+		}
+	}
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 104; // sphinx object id
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC;
@@ -988,13 +1046,14 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[1] * (1.0f/8.0f)),
 		.scale 		= 1.0,
+		.numID		= 2,
 	};
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 2; 								// sign object id
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
@@ -1032,6 +1091,7 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= RandomFloat() * PI2,
 		.scale 		= 1.0,
+		.numID		= 60,
 	};
 	def.coord.y 	= GetMinTerrainY(x,z, def.group, def.type, 1.0),
 	newObj = MakeNewDisplayGroupObject(&def);
@@ -1039,7 +1099,7 @@ ObjNode	*newObj;
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 60;								// stump object id
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
@@ -1072,13 +1132,14 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[0] * (1.0f/8.0f)),
 		.scale 		= 1.0,
+		.numID		= 62,
 	};
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 62; //viking flag object id
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
@@ -1110,6 +1171,7 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[0] * (1.0f/4.0f)),
 		.scale 		= 1.0,
+		.numID		= 65,
 	};
 	def.coord.y 	= GetMinTerrainY(x,z, def.group, def.type, 1.0),
 	newObj = MakeNewDisplayGroupObject(&def);
@@ -1122,6 +1184,7 @@ ObjNode	*newObj;
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
 	newObj->CBits			= CBITS_ALLSOLID;
+	newObj->ObjectIdentifierID = 65; // weapons rack object id
 	CreateCollisionBoxFromBoundingBox_Rotated(newObj,1,1);
 
 	return(true);													// item was added
@@ -1149,6 +1212,7 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[1] * (1.0f/4.0f)),
 		.scale 		= 1.0,
+		.numID		= 61,
 	};
 	def.coord.y 	= GetMinTerrainY(x,z, def.group, def.type, 1.0),
 	newObj = MakeNewDisplayGroupObject(&def);
@@ -1156,7 +1220,7 @@ ObjNode	*newObj;
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 61;
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
@@ -1191,6 +1255,7 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= RandomFloat() * PI2,
 		.scale 		= 1.0,
+		.numID		= 3,
 	};
     
     
@@ -1202,7 +1267,7 @@ ObjNode	*newObj;
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 3;									// global rock object id
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
@@ -1237,13 +1302,14 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[0] * (1.0f/8.0f)),
 		.scale 		= 50.0,
+		.numID 		= 30,
 	};
 	newObj = MakeNewSkeletonObject(&def);
 	if (newObj == nil)
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 30;								// bronto neck object id
 
 			/* CREATE ROCK AT BASE OF NECK */
 			// So it doesn't look like the neck is hovering in the air.
@@ -1279,6 +1345,7 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[0] * (1.0f/8.0f)),
 		.scale 		= 1.0,
+		.numID		= 31,
 	};
 
 	switch(gTrackNum)
@@ -1294,7 +1361,8 @@ ObjNode	*newObj;
 				break;
 
 		default:
-				return(true);
+			def.type 		= GLOBAL_ObjType_GreyRock;
+			def.scale = 1.0; // default overhang can be a generic rock as it is a pretty good match
 	}
 
 	newObj = MakeNewDisplayGroupObject(&def);
@@ -1302,7 +1370,7 @@ ObjNode	*newObj;
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 31;								// rock overhang object id
 
 	return(true);													// item was added
 }
@@ -1314,11 +1382,11 @@ ObjNode	*newObj;
 Boolean AddRickshaw(TerrainItemEntryType *itemPtr, long  x, long z)
 {
 ObjNode	*newObj;
-
+	// this is a cart object that something would pull if that was not known before (this desc is here for quick reference)
 	NewObjectDefinitionType def =
 	{
 		.group 		= MODEL_GROUP_LEVELSPECIFIC,
-		.type 		= CHINA_ObjType_Rickshaw,
+		.type 		= CHINA_ObjType_Rickshaw,// obvious what track it is in ^
 		.coord.x 	= x,
 		.coord.z 	= z,
 		.coord.y 	= GetTerrainY(x,z),
@@ -1327,13 +1395,14 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= 0,
 		.scale 		= 1.0,
+		.numID		= 33,
 	};
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 33;								// rickshaw (or cart) object id
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
@@ -1362,13 +1431,14 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[0] * (1.0f/8.0f)),
 		.scale 		= 1.0,
+		.numID		= 34,
 	};
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 34;								// aztec battle mode track head object id
 
 			/* SET COLLISION STUFF */
 
@@ -1397,6 +1467,7 @@ Boolean	isSolid = itemPtr->parm[3] & 1;						// see if solid or not
 		.moveCall 	= MoveStaticObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[0] * (1.0f/8.0f)),
 		.scale 		= 1.0,
+		.numID		= 40,
 	};
 
 	if (isSolid)
@@ -1415,7 +1486,7 @@ Boolean	isSolid = itemPtr->parm[3] & 1;						// see if solid or not
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 40;								// castle tower object id
 			/* SET COLLISION STUFF */
 
 	if (isSolid)
@@ -1519,6 +1590,7 @@ short	type = itemPtr->parm[0];
 		.scale 		= 1.0,
 		.slot		= notSolid ? (SLOT_OF_DUMB+2) : 77,
 		.flags 		= gAutoFadeStatusBits | STATUS_BIT_CLIPALPHA,
+		.numID		= 41,
 	};
 
 	def.coord.y 	= GetMinTerrainY(x,z, def.group, def.type, 1.0);
@@ -1530,7 +1602,7 @@ short	type = itemPtr->parm[0];
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 41;// house object id
 			/* SET COLLISION STUFF */
 
 	if (!notSolid)
@@ -1567,13 +1639,14 @@ ObjNode	*newObj;
 		.rot 		= 0,
 		.scale 		= 1.0,
 		.coord.y 	= GetMinTerrainY(x,z, def.group, def.type, 1.0),
+		.numID		= 42,
 	};
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 42;// well object id
 
 			/* SET COLLISION STUFF */
 
@@ -1607,6 +1680,7 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= 0,
 		.scale 		= 1.0,
+		.numID		= 50,
 	};
 	def.coord.y 	= GetMinTerrainY(x,z, def.group, def.type, 1.0),
 	newObj = MakeNewDisplayGroupObject(&def);
@@ -1614,14 +1688,15 @@ ObjNode	*newObj;
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 50;// clock object id
 
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
 	newObj->CBits			= CBITS_ALLSOLID;
 	CreateCollisionBoxFromBoundingBox(newObj,1,1);
-
+	
+	
 
 	return(true);													// item was added
 }
@@ -1645,13 +1720,14 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= RandomFloat() * PI2,
 		.scale 		= 1.0,
+		.numID		= 70,
 	};
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 70; // atlantis clam object id
 
 			/* SET COLLISION STUFF */
 
@@ -1670,7 +1746,7 @@ ObjNode	*newObj;
 Boolean AddFlagPole(TerrainItemEntryType *itemPtr, long  x, long z)
 {
 ObjNode	*newObj;
-
+	// the animated red flag that appears in celtic and medieval
 	NewObjectDefinitionType def =
 	{
 		.type 		= SKELETON_TYPE_FLAG,
@@ -1681,6 +1757,7 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[0] * (1.0f/8.0f)),
 		.scale 		= 10.0,
+		.numID		= 35,
 	};
 	def.coord.y 	= GetTerrainY(x,z) - gObjectGroupBBoxList[MODEL_GROUP_SKELETONBASE+def.type][0].min.y;
 	newObj = MakeNewSkeletonObject(&def);
@@ -1688,9 +1765,8 @@ ObjNode	*newObj;
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
 	newObj->Skeleton->AnimSpeed = 1.3f + RandomFloat();
-
+	newObj->ObjectIdentifierID = 35;								// flag pole object id
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
@@ -1723,6 +1799,7 @@ short	type = itemPtr->parm[0];
 		.moveCall 	= MoveStaticObject,
 		.rot 		= PI2 * ((float)itemPtr->parm[1] * (1.0f/64.0f)),
 		.scale 		= 1.0,
+		.numID		= 51,
 	};
     
     def.scale *= 2.15f;
@@ -1733,7 +1810,7 @@ short	type = itemPtr->parm[0];
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 51;								// stonehenge object id
 
 			/* SET COLLISION STUFF */
 
@@ -1809,7 +1886,7 @@ short	type = itemPtr->parm[0];
 Boolean AddColiseum(TerrainItemEntryType *itemPtr, long  x, long z)
 {
 ObjNode	*newObj;
-
+	// this is the coliseum internal model that you drive in on the coliseum track
 	NewObjectDefinitionType def =
 	{
 		.group 		= MODEL_GROUP_LEVELSPECIFIC,
@@ -1821,7 +1898,8 @@ ObjNode	*newObj;
 		.slot 		= 10,
 		.moveCall 	= MoveStaticObject,
 		.rot 		= 0,
-		.scale 		= 1.06,
+		.scale 		= 1.06, //1.06
+		.numID		= 57,
 	};
     
     
@@ -1832,7 +1910,7 @@ ObjNode	*newObj;
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 57;								// coliseum inside building object id
 
 	return(true);													// item was added
 }
@@ -1862,6 +1940,7 @@ ObjNode	*newObj;
 		.moveCall 	= MoveVolcano,
 		.rot 		= 0,
 		.scale 		= 1.0,
+		.numID		= 35,
 	};
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
@@ -1873,9 +1952,11 @@ ObjNode	*newObj;
 	newObj->Scale.z += 2.0;
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	
 	newObj->SmokeTimer= 0;
 
+	newObj->ObjectIdentifierID = 35;								// volcano object id
+	
 	return(true);													// item was added
 }
 
@@ -1901,6 +1982,11 @@ OGLPoint3D			p;
 	top = theNode->Coord.y + gObjectGroupBBoxList[theNode->Group][theNode->Type].max.y;
 	x = theNode->Coord.x;
 	z = theNode->Coord.z;
+	
+	if(gGamePrefs.spinAroundMode){
+		theNode->Rot.y += gFramesPerSecondFrac * 1.02172f;
+		UpdateObjectTransforms(theNode);
+	}
 
 		/**************/
 		/* MAKE SMOKE */
@@ -1993,13 +2079,14 @@ ObjNode	*newObj;
 		.moveCall 	= MoveTorchPot,
 		.rot 		= 0,
 		.scale 		= 1.0,
+		.numID		= 63,
 	};
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
-
+	newObj->ObjectIdentifierID = 63;								// torch pot object id
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
@@ -2019,6 +2106,11 @@ static void MoveTorchPot(ObjNode *theNode)
 	{
 		DeleteObject(theNode);
 		return;
+	}
+	
+	if(gGamePrefs.spinAroundMode){
+		theNode->Rot.y += gFramesPerSecondFrac * 1.24f;
+		UpdateObjectTransforms(theNode);
 	}
 
 	BurnFire(theNode, theNode->Coord.x, theNode->Coord.y + 1000.0f, theNode->Coord.z, true, PARTICLE_SObjType_Fire, 2.0);
@@ -2054,6 +2146,7 @@ float			x,z,placement;
 		.slot 		= 168,
 		.rot 		= 0,
 		.scale 		= BEAR_SCALE,
+		.numID		= 3001,
 	};
 
 	newObj = MakeNewSkeletonObject(&def);
@@ -2064,6 +2157,7 @@ float			x,z,placement;
 
 
 	newObj->Skeleton->AnimSpeed = 1.5;
+	newObj->ObjectIdentifierID = 3001;						// reserved spline objects use 3000s - polar bear object id
 
 
 				/* SET MORE INFO */
@@ -2119,6 +2213,8 @@ Boolean isVisible;
 		theNode->Delta.y = (theNode->Coord.y - theNode->OldCoord.y) * gFramesPerSecond;
 		theNode->Delta.z = (theNode->Coord.z - theNode->OldCoord.z) * gFramesPerSecond;
 		UpdateShadow(theNode);
+		
+		// spline moving objects cannot have rotating as it does nothing
 	}
 }
 
@@ -2143,6 +2239,7 @@ ObjNode	*newObj;
 		.moveCall 	= MoveStaticObject,
 		.rot 		= RandomFloat() * PI2,
 		.scale 		= 20.0,
+		.numID		= 4,
 	};
 	newObj = MakeNewSkeletonObject(&def);
 	if (newObj == nil)
@@ -2151,13 +2248,13 @@ ObjNode	*newObj;
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
 
 	newObj->Skeleton->AnimSpeed = 1.0f + RandomFloat() * .5f;
-
+	
 			/* SET COLLISION STUFF */
 
 	newObj->CType 			= CTYPE_MISC|CTYPE_AVOID;
 	newObj->CBits			= CBITS_ALLSOLID;
 	SetObjectCollisionBounds(newObj, 1000, -10, -80, 80, 80, -80);
-
+	newObj->ObjectIdentifierID = 4;									// flower object id
 
 	return(true);													// item was added
 }
@@ -2176,13 +2273,30 @@ float			x,z,placement;
 	placement = itemPtr->placement;
 	GetCoordOnSpline(&(*gSplineList)[splineNum], placement, &x, &z);
 
-
-
+	bool shouldMakeSplineItem = false; // this does not work
+	
+	short powType = RandomRange(GLOBAL_ObjType_BonePOW,GLOBAL_ObjType_Token_ArrowHead);
+	
+	/* DEFINE FOR ITEM SPLINE OBJECT */
+	NewObjectDefinitionType defPowType =
+	{
+		.group		= MODEL_GROUP_GLOBAL,
+		.type 		= powType,
+		.coord.x		= x,
+		.coord.y		= GetTerrainY(x, z),
+		.coord.z		= z,
+		.flags		= STATUS_BIT_ONSPLINE | gAutoFadeStatusBits | STATUS_BIT_AIMATCAMERA | STATUS_BIT_KEEPBACKFACES
+						| STATUS_BIT_NOLIGHTING | STATUS_BIT_NOTEXTUREWRAP | STATUS_BIT_CLIPALPHA,
+		.slot		= TRIGGER_SLOT,
+		.rot 		= 0,
+		.numID		= 2000, // item object id
+		.scale 		= 1.0,
+	};
 		/* MAKE OBJECT */
 
 	NewObjectDefinitionType def =
 	{
-		.type 		= SKELETON_TYPE_VIKING,
+		.type 		= SKELETON_TYPE_VIKING,//SKELETON_TYPE_VIKING
 		.animNum	= 0,
 		.coord.x 	= x,
 		.coord.y 	= GetTerrainY(x,z),
@@ -2191,34 +2305,54 @@ float			x,z,placement;
 		.slot 		= 168,
 		.rot 		= 0,
 		.scale 		= VIKING_SCALE,
+		.numID		= 3002,
 	};
 
-	newObj = MakeNewSkeletonObject(&def);
+	if(shouldMakeSplineItem){
+		newObj = MakeNewDisplayGroupObject(&defPowType);
+	}
+	else{
+		newObj = MakeNewSkeletonObject(&def);
+	}
+	
 	if (newObj == nil)
 		return(false);
 
 	DetachObject(newObj);									// detach this object from the linked list
 
 
-	newObj->Skeleton->AnimSpeed = 1.5;
+	if(!shouldMakeSplineItem){
+		newObj->Skeleton->AnimSpeed = 1.5;
+		newObj->ObjectIdentifierID = 3002;						// reserved spline objects use 3000s - viking object id
+		newObj->CType			= CTYPE_MISC|CTYPE_AVOID;
+		newObj->CBits			= CBITS_ALLSOLID;
+		newObj->SplineMoveCall 	= MoveViking;						// set move call
+	}
+	else{
+		newObj->ObjectIdentifierID = 2000;						// pow object id
+		newObj->SPLINE_POWType = powType;								// remember powerup type
 
+
+				/* SET TRIGGER STUFF */
+
+		newObj->CType 			= CTYPE_TRIGGER;
+		newObj->CBits			= CBITS_ALLSOLID;
+		newObj->TriggerSides 	= ALL_SOLID_SIDES;				// side(s) to activate it
+		newObj->Kind		 	= TRIGTYPE_POW;
+
+		newObj->SPLINE_POWHidden = false;
+	}
 
 				/* SET MORE INFO */
 
 	newObj->SplineItemPtr 	= itemPtr;
 	newObj->SplineNum 		= splineNum;
 	newObj->SplinePlacement = placement;
-	newObj->SplineMoveCall 	= MoveViking;						// set move call
-	newObj->CType			= CTYPE_MISC|CTYPE_AVOID;
-	newObj->CBits			= CBITS_ALLSOLID;
 
 	CreateCollisionBoxFromBoundingBox(newObj,1,1);
 
 	AttachShadowToObject(newObj, SHADOW_TYPE_CIRCULAR, 7, 7, false);
-
-
 			/* ADD SPLINE OBJECT TO SPLINE OBJECT LIST */
-
 	AddToSplineObjectList(newObj);
 	return(true);
 }
@@ -2258,4 +2392,73 @@ Boolean isVisible;
 		UpdateShadow(theNode);
 	}
 }
+// for items attached to splines
+static void MoveSplineItem(ObjNode *theNode){
+	Boolean isVisible;
+	isVisible = IsSplineItemVisible(theNode);					// update its visibility
 
+
+		/* MOVE ALONG THE SPLINE */
+
+	IncreaseSplineIndex(theNode, 50);
+
+	GetObjectCoordOnSpline(theNode, &theNode->Coord.x, &theNode->Coord.z);
+
+
+			/***************************/
+			/* UPDATE STUFF IF VISIBLE */
+			/***************************/
+
+	if (isVisible)
+	{
+		theNode->Rot.y = CalcYAngleFromPointToPoint(theNode->Rot.y, theNode->OldCoord.x, theNode->OldCoord.z,	// calc y rot aim
+												theNode->Coord.x, theNode->Coord.z);
+
+		theNode->Coord.y = GetTerrainY(theNode->Coord.x, theNode->Coord.z) - theNode->BottomOff;	// get ground Y
+		UpdateObjectTransforms(theNode);												// update transforms
+		CalcObjectBoxFromNode(theNode);													// update collision box
+		theNode->Delta.x = (theNode->Coord.x - theNode->OldCoord.x) * gFramesPerSecond;	// calc deltas
+		theNode->Delta.y = (theNode->Coord.y - theNode->OldCoord.y) * gFramesPerSecond;
+		theNode->Delta.z = (theNode->Coord.z - theNode->OldCoord.z) * gFramesPerSecond;
+	}
+	
+	/* SEE IF HIDDEN */
+
+if (theNode->SPLINE_POWHidden)
+{
+	theNode->SPLINE_POWHiddenTimer -= gFramesPerSecondFrac;
+	if (theNode->SPLINE_POWHiddenTimer <= 0.0f)
+	{
+		theNode->SPLINE_POWHidden = false;
+		theNode->Scale.x =
+		theNode->Scale.y =
+		theNode->Scale.z = 1.0;
+		theNode->ColorFilter.a = 1.0f;
+
+		theNode->CType = CTYPE_TRIGGER;
+		theNode->StatusBits &= ~STATUS_BIT_HIDDEN;
+		if (theNode->ShadowNode)						// also unhide shadow
+			(theNode->ShadowNode)->StatusBits &= ~STATUS_BIT_HIDDEN;
+	}
+	else
+	if (theNode->SPLINE_POWHiddenTimer <= .5f)			// scale back in
+	{
+		theNode->CType = CTYPE_TRIGGER;
+		theNode->StatusBits &= ~STATUS_BIT_HIDDEN;
+
+		theNode->Scale.x =
+		theNode->Scale.y =
+		theNode->Scale.z = (.5f - theNode->SPLINE_POWHiddenTimer) * 2.0f;
+		
+		theNode->ColorFilter.a = (.5f - theNode->SPLINE_POWHiddenTimer) * 2.0f;
+		if(theNode->ColorFilter.a > 1.0f){
+			theNode->ColorFilter.a = 1.0f;
+		}
+
+		if (theNode->ShadowNode)						// also unhide shadow
+			(theNode->ShadowNode)->StatusBits &= ~STATUS_BIT_HIDDEN;
+
+	}
+}
+UpdateShadow(theNode);
+}

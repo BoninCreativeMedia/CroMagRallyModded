@@ -193,6 +193,8 @@ int						total;
 			/************************/
 
 	total = 0;
+	
+	//int test = 0; // only do once
 
 	for (row = 0; row < gNumSuperTilesDeep; row++)
 	{
@@ -207,6 +209,7 @@ int						total;
 			{
 				itemX = srcList[i].x;								// get pixel coords of item
 				itemZ = srcList[i].y;
+				
 
 				itemX /= TERRAIN_SUPERTILE_UNIT_SIZE;				// convert to supertile row
 				itemZ /= TERRAIN_SUPERTILE_UNIT_SIZE;				// convert to supertile column
@@ -224,6 +227,15 @@ int						total;
 				else
 				if (itemX > col)									// since original list is sorted, we can know when we are past the usable edge
 					break;
+				
+				
+				// detail that data (slows the game down)
+				/*if(test != 1){
+					printf("TRACK NUM: %u / %u \n",(int)gTrackNum,(int)TRACK_NUM_RAMPS);
+					test = 1;
+				}
+				printf("oricoords of item: x: %u y: %u -> index: %u\n",(int)itemX,(int)itemZ,(int)gSuperTileItemIndexGrid[row][col].itemIndex);
+				printf("row: %u col: %u has ITEM INDEX:%u \n",(int)row,(int)col,(int)gSuperTileItemIndexGrid[row][col].itemIndex);*/
 			}
 		}
 	}

@@ -23,5 +23,15 @@ void DrawSprite2(
 		float rot,
 		uint32_t flags);
 
+void DrawSpriteWColors2(
+		int groupNum,
+		int spriteNum,
+		float x,
+		float y,
+		float scaleX,
+		float scaleY,
+		float rot,
+		uint32_t flags,float red,float green,float blue, float alpha);
+
 #define DrawSprite(group, sprite, x, y, scale, flags) \
 	DrawSprite2(group, sprite, x, y, scale, scale, 0, flags)

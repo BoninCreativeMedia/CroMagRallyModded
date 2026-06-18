@@ -85,5 +85,16 @@ void Atlas_DrawString2(
 	float rot,
 	uint32_t flags);
 
+//glColor4f(1,1,1,1);
+void Atlas_DrawStringWColor2(
+							 int groupNum,
+							 const char* text,
+							 float x,
+							 float y,
+							 float scaleX,
+							 float scaleY,
+							 float rot,
+							 uint32_t flags,float red,float green,float blue,float alpha);
+
 #define Atlas_DrawString(group, text, x, y, scale, flags) \
 	Atlas_DrawString2(group, text, x, y, scale, scale, 0, flags)

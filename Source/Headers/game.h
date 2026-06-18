@@ -95,6 +95,9 @@ extern int						gGameWindowHeight;
 extern int						gGameWindowWidth;
 extern int						gNumObjectNodes;
 extern int						gNumObjectsInBG3DGroupList[MAX_BG3D_GROUPS];
+extern float					gFocusedObjectX; // used for the minimap for objects that should be focused on
+extern float					gFocusedObjectY; // used for the minimap for objects that should be focused on
+extern float					gFocusedObjectZ; // used for the minimap for objects that should be focused on
 extern int						gNumPointers;
 extern int						gNumTexturesAllocated;
 extern int						gNumSplitScreenPanes;
@@ -124,6 +127,8 @@ extern ObjNode					*gCycloramaObj;
 extern ObjNode					*gFinalPlaceObj;
 extern ObjNode					*gFirstNodePtr;
 extern ObjNode					*gTorchObjs[];
+extern ObjNode					*gFocusableObjects[]; // objects being focused on
+extern ObjNode					*gSpecialObject; // a special object treated as important
 extern OGLBoundingBox			gObjectGroupBBoxList[MAX_BG3D_GROUPS][MAX_OBJECTS_IN_GROUP];
 extern OGLColorRGB				gGlobalColorFilter;
 extern OGLColorRGB				gTagColor;
@@ -155,6 +160,7 @@ extern short					gNumPlayersEliminated;
 extern short					gNumRealPlayers;
 extern short					gNumTerrainItems;
 extern short					gNumTorches;
+extern short					gNumFocusedObjects; // the total number of objects focused on
 extern short					gNumTotalPlayers;
 extern short					gPlayerMultiPassCount;
 extern short					gPrefsFolderVRefNum;

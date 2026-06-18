@@ -56,6 +56,8 @@ int _i;																	\
 
 #define	PI					((float)3.1415926535898)
 #define PI2					(2.0f*PI)
+#define RAD_TO_DEG(radians) (180.0f / PI) * radians // convert radians to degrees
+#define DEG_TO_RAD(degrees) (PI / 180.0f) * degrees // convert degrees to radians
 
 
 							// COLLISION SIDE INFO

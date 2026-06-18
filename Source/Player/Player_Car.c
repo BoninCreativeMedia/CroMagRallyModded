@@ -327,7 +327,7 @@ void UpdateCarShadowScale(short playerNum){
     // if we are night mode and on tracks that are dark in night mode, we don't even need shadows, but just try to hide them in a way that makes sense for the lighting
     
     if(gGamePrefs.nightMode == true){
-        if(gTrackNum == TRACK_NUM_ICE){
+        if(gTrackNum == TRACK_NUM_ICE || gTrackNum == TRACK_NUM_DESERT){
             gPlayerInfo[playerNum].objNode->ShadowNode->ColorFilter.r = 0.0f;
             gPlayerInfo[playerNum].objNode->ShadowNode->ColorFilter.g = 0.05f;
             gPlayerInfo[playerNum].objNode->ShadowNode->ColorFilter.b = 1.0f;
@@ -1708,6 +1708,21 @@ static void UpdateFrozenTimer(short p)
 /*** UPDATE BATTLE MODE VALUES ***/
 static void UpdateBattleMode(short p)
 {
+	if(gTrackNum == TRACK_NUM_TARPITS){
+		if(gSpecialObject != nil){
+			if(gPlayerInfo[p].coord.y < gSpecialObject->Coord.y){
+				float tarTruePos = gSpecialObject->Coord.y + 5.0f;
+				gPlayerInfo[p].objNode->Rot.x = 0.0f;
+				gPlayerInfo[p].objNode->Rot.z = 0.0f;
+				gPlayerInfo[p].coord.y = GAME_LERP(gPlayerInfo[p].coord.y,tarTruePos,0.01157);
+				gPlayerInfo[p].onWater = true;
+				gPlayerInfo[p].waterY = tarTruePos;
+			}
+		}
+	}
+	// todo: make place display update to show who has the most health
+	
+	
 	if(gGameModeIsForCPUs && gGameMode == GAME_MODE_SURVIVAL){
 		// heal up as cpus really like crashing into the player
 		// cannot idle to heal
@@ -1729,7 +1744,7 @@ static void UpdateBattleMode(short p)
 			}
 			if(gPlayerInfo[p].isEliminated){
 				// a sort of "Oh no, i lost... oh well" animation-like sequence
-				gPlayerInfo[p].objNode->DeltaRot.y = GAME_LERP(gPlayerInfo[p].objNode->DeltaRot.y,gPlayerInfo[p].objNode->DeltaRot.y + 15.0f,0.001f);
+				gPlayerInfo[p].objNode->DeltaRot.y = GAME_LERP(gPlayerInfo[p].objNode->DeltaRot.y,gPlayerInfo[p].objNode->DeltaRot.y + 0.01f,0.001f);
 			}
 			else{
 				if(!gPlayerInfo[p].isEliminated && gPlayerInfo[p].health <= 0.0f){
@@ -2028,21 +2043,48 @@ Boolean		wasInWater;
 			else
 			if ((ctype & CTYPE_LIQUID) && (!(sides&CBITS_BOTTOM)))	// only check for water if no bottom collision
 			{
-				if (GetTerrainY(gCoord.x, gCoord.z) < hitObj->Coord.y)		// make sure didnt hit liquid thru solid floor
+				if(vehicle->Rot.x <= FLT_EPSILON){
+					vehicle->Rot.x = 0.0f;
+				}
+				else if(vehicle->Rot.x >= -FLT_EPSILON){
+					vehicle->Rot.x = 0.0f;
+				}
+				else{
+					vehicle->Rot.x = GAME_LERP(vehicle->Rot.x,0.0f,0.001f);				// flatten out rotations on liquids
+				}
+				
+				vehicle->Rot.z = vehicle->Rot.x; // set z rot to x rot
+				vehicle->DeltaRot.x = vehicle->DeltaRot.z = 0;
+				
+				if(hitObj->Kind == LIQUID_TAR)
 				{
-					gPlayerInfo[playerNum].onWater = true;
-					gPlayerInfo[playerNum].waterY = hitObj->CollisionBoxes[0].top;
-
-					vehicle->Rot.z = vehicle->Rot.x = 0;				// flatt on water
-					vehicle->DeltaRot.x = vehicle->DeltaRot.z = 0;
-
-					gDelta.y = 0;
-					gCoord.y = hitObj->CollisionBoxes[0].top;
-
-					if (hitObj->Kind == LIQUID_WATER)					// splash if water
+					/*if(gPlayerInfo[playerNum].coord.y < hitObj->Coord.y){
+						gPlayerInfo[playerNum].onWater = true;
+						gPlayerInfo[playerNum].waterY = hitObj->CollisionBoxes[0].top;// hitObj->Coord.y;
+						
+						gDelta.y = 0;
+						if(gSpecialObject != nil){
+							gCoord.y = GAME_LERP(gCoord.y,gSpecialObject->Coord.y,0.217f);
+						}
+					}*/
+				}
+				else{
+					if (GetTerrainY(gCoord.x, gCoord.z) < hitObj->Coord.y)		// make sure didnt hit liquid thru solid floor
 					{
-						if (!wasInWater)
-							MakeSplash(gCoord.x, gPlayerInfo[playerNum].waterY, gCoord.z);
+						gPlayerInfo[playerNum].onWater = true;
+						gPlayerInfo[playerNum].waterY = hitObj->CollisionBoxes[0].top;
+
+						/*vehicle->Rot.z = vehicle->Rot.x = 0;				// flatt on water
+						vehicle->DeltaRot.x = vehicle->DeltaRot.z = 0;*/
+
+						gDelta.y = 0;
+						gCoord.y = hitObj->CollisionBoxes[0].top;
+
+						if (hitObj->Kind == LIQUID_WATER)					// splash if water
+						{
+							if (!wasInWater)
+								MakeSplash(gCoord.x, gPlayerInfo[playerNum].waterY, gCoord.z);
+						}
 					}
 				}
 			}
@@ -2495,120 +2537,200 @@ Boolean			onWater;
 				/********************/
 
 		else
-		{
-			if (CalcPathVectorFromCoord(gCoord.x, gCoord.y, gCoord.z, &pathVec))				// get path vector
-			{
-			    float       cross,r;
-			    OGLVector2D aimVec;
+		{	// check if in battle mode first
+			if(gGameModeIsForCPUs && gPlayerInfo[player].isComputer){
+				short rands = RandomRange(0, 110);
+				float distance = CalcDistance(gPlayerInfo[player].coord.x,gPlayerInfo[player].coord.z, gPlayerInfo[0].coord.x, gPlayerInfo[0].coord.z);
+				short playerTarget = -1; // the player to target and chase
 				
-				r = theNode->Rot.y;												// get aim vector of car
-				aimVec.x = -sin(r);
-				aimVec.y = -cos(r);
-				cross = OGLVector2D_Cross(&pathVec, &aimVec);       			// the sign of the cross product will tell us which way to turn
-				dot = OGLVector2D_Dot(&pathVec, &aimVec);          				// also get dot product
-				pathVarianceAngle = acos(dot);                     				// convert dot to angle
-
-				if (gPlayerInfo[player].reverseTimer > 0.0f)					// if reversing then change steering
-					cross = -cross;
+				short randoitem = RandomRange(0, 4);
 				
-				if (pathVarianceAngle > (PI/14))								// see if outside of tolerance
-				{
-					if (cross > 0.0f)
-						gPlayerInfo[player].analogSteering.x = -1.0f; // was just -1.0f
-					else
-						gPlayerInfo[player].analogSteering.x = 1.0f; // was just 1.0f
+				// logic for allowing cpus to chase each other or the player
+				// if in range, attack!
+				for(int playerToTarget = 0; playerToTarget < gNumTotalPlayers - 1; playerToTarget++){
+					if(gPlayerInfo[playerToTarget].playerID != gPlayerInfo[player].playerID){
+						if(gPlayerInfo[playerToTarget].health >= gPlayerInfo[player].health && !gPlayerInfo[playerToTarget].isEliminated){
+							playerTarget = playerToTarget;
+							distance = CalcDistance(gPlayerInfo[player].coord.x,gPlayerInfo[player].coord.z, gPlayerInfo[playerTarget].coord.x, gPlayerInfo[playerTarget].coord.z);
+							if(rands <= 1 && gStartingLightTimer <= 0.0f){
+								switch(randoitem){
+									case 0:{
+										ThrowBone(player, true);
+										gPlayerInfo[player].flamingTimer = 2.0f;
+										break;
+									}
+									case 1:{
+										ThrowBirdBomb(player, true);
+										gPlayerInfo[player].flamingTimer = 2.0f;
+										break;
+									}
+									case 2:{
+										ThrowFreeze(player, true);
+										gPlayerInfo[player].frozenTimer = 2.0f;
+										break;
+									}
+									default:{
+										ThrowOil(player,false);
+										gPlayerInfo[player].frozenTimer = 2.0f;
+										break;
+									}
+								}
+							}
+							break;
+						}
+						else if(gPlayerInfo[playerToTarget].health < gPlayerInfo[player].health && !gPlayerInfo[playerTarget].isEliminated){
+							continue;
+						}
+					}
 				}
 				
-				/*float randomizer2 = 1.0f + RandomFloat() * 100.0f;
-				
-				float distanceFromHumanPlayer = CalcQuickDistance(gPlayerInfo[0].coord.x, gPlayerInfo[0].coord.z,theNode->Coord.x,theNode->Coord.z);
-				bool humanPlayer = !gPlayerInfo[0].isComputer;*/
-				
-				// BROKEN CODE
-				/**if(gGameModeIsForCPUs && gameModeIsBattleMode && randomizer2 >= 200.2f){
-					if(humanPlayer && distanceFromHumanPlayer < 320.0f){
-						if(distanceFromHumanPlayer < 200.0f && distanceFromHumanPlayer > 20.0f){
-							brake = true;
-							giveGas = false;
-						}
-						else{
-							if(brake){
-								brake = false;
-							}
-						}
-						if(gPlayerInfo[0].coord.x > theNode->Coord.x || gPlayerInfo[0].coord.x < theNode->Coord.x || gPlayerInfo[0].coord.z >
-							theNode->Coord.z || gPlayerInfo[0].coord.z < theNode->Coord.z){
-							brake = false;
-							if(randomizer2 <= 50.0f){
-								gPlayerInfo[player].analogSteering.x = -1.0f;
-							}
-							else{
-								gPlayerInfo[player].analogSteering.x = 1.0f;
-							}
-						}
-						else{
-							brake = false;
-							gPlayerInfo[player].analogSteering.x = 0.0f;
+				// no targets at all, just drive the track
+				if(playerTarget == -1){
+					if(CalcPathVectorFromCoord(gCoord.x, gCoord.y, gCoord.z, &pathVec)){
+						float       cross,r;
+						OGLVector2D aimVec;
+						GLfloat f;
+						f = -0.2;
+						
+						r = theNode->Rot.y;												// get aim vector of car
+						aimVec.x = -sin(r);
+						aimVec.y = -cos(r);
+						cross = OGLVector2D_Cross(&pathVec, &aimVec);       			// the sign of the cross product will tell us which way to turn
+						dot = OGLVector2D_Dot(&pathVec, &aimVec);          				// also get dot product
+						pathVarianceAngle = acos(dot);                     				// convert dot to angle
+
+						if (gPlayerInfo[player].reverseTimer > 0.0f)					// if reversing then change steering
+							cross = -cross;
+						
+						if (pathVarianceAngle > (PI/14))								// see if outside of tolerance
+						{
+							if (cross > 0.0f)
+								gPlayerInfo[player].analogSteering.x = -1.0f; // was just -1.0f
+							else
+								gPlayerInfo[player].analogSteering.x = 1.0f; // was just 1.0f
 						}
 					}
-					else if(humanPlayer && distanceFromHumanPlayer >= 320.0f && distanceFromHumanPlayer < 720.0f){
-						brake = false;
-						if(randomizer2 <= 50.0f){
-							gPlayerInfo[player].analogSteering.x = -1.0f;
-						}
-						else{
-							gPlayerInfo[player].analogSteering.x = 1.0f;
-						}
-						giveGas = true;
+					else{
+						pathVec.x = -10.0f + RandomFloat() * 4.0f;
+						pathVec.y = -10.0f + RandomFloat() * 4.0f;
 					}
-					else if(humanPlayer && distanceFromHumanPlayer > 720.0f){
-						brake = false;
-						if(gPlayerInfo[player].distToNextCheckpoint <= 320.0f){
+				}
+				else{ // too far from target, chase em'
+					if(distance >= 20000.0f){
+						if(CalcPathVectorFromCoord(gCoord.x, gCoord.y, gCoord.z, &pathVec)){
+							float       cross,r;
+							OGLVector2D aimVec;
+							GLfloat f;
+							f = -0.2;
 							
+							if(rands >= 99){
+								pathVec.x *= f + RandomFloat();
+								pathVec.y *= f + RandomFloat2();
+							}
+							
+							r = theNode->Rot.y;												// get aim vector of car
+							aimVec.x = -sin(r);
+							aimVec.y = -cos(r);
+							cross = OGLVector2D_Cross(&pathVec, &aimVec);       			// the sign of the cross product will tell us which way to turn
+							dot = OGLVector2D_Dot(&pathVec, &aimVec);          				// also get dot product
+							pathVarianceAngle = acos(dot);                     				// convert dot to angle
+
+							if (gPlayerInfo[player].reverseTimer > 0.0f)					// if reversing then change steering
+								cross = -cross;
+							
+							if (pathVarianceAngle > (PI/14))								// see if outside of tolerance
+							{
+								if (cross > 0.0f)
+									gPlayerInfo[player].analogSteering.x = -1.0f; // was just -1.0f
+								else
+									gPlayerInfo[player].analogSteering.x = 1.0f; // was just 1.0f
+							}
 						}
 						else{
-							gPlayerInfo[player].reverseTimer = 3.0f;
+							pathVec.x = 0.0f;
+							pathVec.y = 0.0f;
 						}
+					}// we are in range, so attack and follow
+					else{
+						float yRot = gPlayerInfo[player].objNode->Rot.y;
+						float newYRot = yRot;
+						
+						if(CalcDistance(gPlayerInfo[player].coord.x, gPlayerInfo[player].coord.z, gPlayerInfo[playerTarget].coord.x, gPlayerInfo[playerTarget].coord.z) < 75.0f){
+							yRot = TurnObjectTowardTarget(theNode,&gCoord,gPlayerInfo[playerTarget].coord.x - 20,gPlayerInfo[playerTarget].coord.z - 20,1,false);
+							newYRot = GAME_LERP(gPlayerInfo[player].objNode->Rot.y,yRot,0.0015f);
+						}
+						else if(CalcDistance(gPlayerInfo[player].coord.x, gPlayerInfo[player].coord.z, gPlayerInfo[playerTarget].coord.x, gPlayerInfo[playerTarget].coord.z) > 320.0f){
+							yRot = TurnObjectTowardTarget(theNode,&gCoord,gPlayerInfo[playerTarget].coord.x,gPlayerInfo[playerTarget].coord.z,1,false);
+							newYRot = GAME_LERP(gPlayerInfo[player].objNode->Rot.y,yRot,0.0015f);
+							// some MP courses have an oversight stuck zone, so reposition stuck players
+							// just place them at the main players' start position
+							if(gPlayerInfo[player].reverseTimer > 0.0f || (fabs(theNode->DeltaRot.y) > PI)){
+								gPlayerInfo[player].coord.x = gPlayerInfo[0].startX;
+								gPlayerInfo[player].coord.z = gPlayerInfo[0].startZ;
+								gPlayerInfo[player].coord.y = GetTerrainY(gPlayerInfo[0].startX, gPlayerInfo[0].startZ); // y position on terrain
+							}
+						}
+						
+						gPlayerInfo[player].objNode->Rot.y = newYRot;
+						
+						pathVarianceAngle = newYRot / PI2;
+						gPlayerInfo[player].analogSteering.x = 0.0f;
+						gPlayerInfo[player].analogSteering.y = 0.0f;
+						pathVec.x = -1.0f;
+						pathVec.y = -2.0f;
+					}
+				}
+			}
+			else{
+				if (CalcPathVectorFromCoord(gCoord.x, gCoord.y, gCoord.z, &pathVec))				// get path vector
+				{
+					float       cross,r;
+					OGLVector2D aimVec;
+					
+					r = theNode->Rot.y;												// get aim vector of car
+					aimVec.x = -sin(r);
+					aimVec.y = -cos(r);
+					cross = OGLVector2D_Cross(&pathVec, &aimVec);       			// the sign of the cross product will tell us which way to turn
+					dot = OGLVector2D_Dot(&pathVec, &aimVec);          				// also get dot product
+					pathVarianceAngle = acos(dot);                     				// convert dot to angle
+
+					if (gPlayerInfo[player].reverseTimer > 0.0f)					// if reversing then change steering
+						cross = -cross;
+					
+					if (pathVarianceAngle > (PI/14))								// see if outside of tolerance
+					{
+						if (cross > 0.0f)
+							gPlayerInfo[player].analogSteering.x = -1.0f; // was just -1.0f
+						else
+							gPlayerInfo[player].analogSteering.x = 1.0f; // was just 1.0f
 					}
 				}
 				else{
-					for(int p2 = 0; p2 < MAX_PLAYERS; p2++){
-						if(!gPlayerInfo[p2].isComputer && randomizer2 <= 2.0f){
-							if(CalcDistance(theNode->Coord.x,theNode->Coord.z,gPlayerInfo[p2].coord.x,gPlayerInfo[p2].coord.z) > 500){
-								float clampedValue = -10.0f + RandomFloat() * 10.0f;
-								gPlayerInfo[player].analogSteering.x = GAME_CLAMP(clampedValue,-1.0,1.0);
-								giveGas = true;
-							}
-							else{
-								gPlayerInfo[player].analogSteering.x = 0.0f;
-							}
+					float yRot = gPlayerInfo[player].objNode->Rot.y;
+					float newYRot = yRot;
+					
+					if(CalcDistance(gPlayerInfo[player].coord.x, gPlayerInfo[player].coord.z, gPlayerInfo[0].coord.x, gPlayerInfo[0].coord.z) < 75.0f){
+						yRot = TurnObjectTowardTarget(theNode,&gCoord,gPlayerInfo[0].coord.x - 20,gPlayerInfo[0].coord.z - 20,1,false);
+						newYRot = GAME_LERP(gPlayerInfo[player].objNode->Rot.y,yRot,0.0015f);
+					}
+					else if(CalcDistance(gPlayerInfo[player].coord.x, gPlayerInfo[player].coord.z, gPlayerInfo[0].coord.x, gPlayerInfo[0].coord.z) > 320.0f){
+						yRot = TurnObjectTowardTarget(theNode,&gCoord,gPlayerInfo[0].coord.x,gPlayerInfo[0].coord.z,1,false);
+						newYRot = GAME_LERP(gPlayerInfo[player].objNode->Rot.y,yRot,0.0015f);
+						// some MP courses have an oversight stuck zone, so reposition stuck players
+						if(gPlayerInfo[player].reverseTimer > 0.0f || (fabs(theNode->DeltaRot.y) > PI)){
+							gPlayerInfo[player].coord.x = gPlayerInfo[0].startX;
+							gPlayerInfo[player].coord.z = gPlayerInfo[0].startZ;
 						}
 					}
-				}**/
-			}
-			else{
-				float yRot = gPlayerInfo[player].objNode->Rot.y;
-				float newYRot = yRot;
-				
-				if(CalcDistance(gPlayerInfo[player].coord.x, gPlayerInfo[player].coord.z, gPlayerInfo[0].coord.x, gPlayerInfo[0].coord.z) < 75.0f){
-					yRot = TurnObjectTowardTarget(theNode,&gCoord,gPlayerInfo[0].coord.x - 20,gPlayerInfo[0].coord.z - 20,1,false);
-					newYRot = GAME_LERP(gPlayerInfo[player].objNode->Rot.y,yRot,0.0015f);
+					
+					gPlayerInfo[player].objNode->Rot.y = newYRot;
+					
+					pathVarianceAngle = newYRot / PI2;
+					gPlayerInfo[player].analogSteering.x = 0.0f;
+					gPlayerInfo[player].analogSteering.y = 0.0f;
+					pathVec.x = 0.0f;
+					pathVec.y = 0.0f;
 				}
-				else if(CalcDistance(gPlayerInfo[player].coord.x, gPlayerInfo[player].coord.z, gPlayerInfo[0].coord.x, gPlayerInfo[0].coord.z) > 320.0f){
-					yRot = TurnObjectTowardTarget(theNode,&gCoord,gPlayerInfo[0].coord.x,gPlayerInfo[0].coord.z,1,false);
-					newYRot = GAME_LERP(gPlayerInfo[player].objNode->Rot.y,yRot,0.0015f);
-					// some MP courses have an oversight stuck zone, so reposition stuck players
-					if(gPlayerInfo[player].reverseTimer > 0.0f || (fabs(theNode->DeltaRot.y) > PI)){
-						gPlayerInfo[player].coord.x = gPlayerInfo[0].startX;
-						gPlayerInfo[player].coord.z = gPlayerInfo[0].startZ;
-					}
-				}
-				
-				gPlayerInfo[player].objNode->Rot.y = newYRot;
-				
-				pathVarianceAngle = newYRot / PI2;
-				gPlayerInfo[player].analogSteering.x = 0.0f;
-				gPlayerInfo[player].analogSteering.y = 0.0f;
 			}
 			gPlayerInfo[player].pathVec = pathVec;								// keep a copy
 
@@ -3096,9 +3218,9 @@ ObjNode			*wheel,*link;
 		DoFatalAlert("CreateCarWheelsAndHead: playerNum >= MAX_PLAYERS");
 
 	sex = gPlayerInfo[playerNum].sex;							// get player sex
+	// correct the value if it is below or above the
 	if(sex < 0)
 		sex = 0;
-	
 	if (sex > 1)
         sex = 1;
 		//DoFatalAlert("CreateCarWheelsAndHead: sx > 1");
@@ -3109,10 +3231,32 @@ ObjNode			*wheel,*link;
 	link = theCar;
 
 
+	// todo: make wheels customizable (allow selection of wheeltype before race)
 			/* MAKE WHEELS */
 
 	for (i = 0; i < 4; i++)
 	{
+		// this works, but needs a BIG change to be customizable
+		// model = CARPARTS_ObjType_Wheel_MammothFL + i
+		//DESERT_ObjType_ShortCactus
+		// group models = MODEL_GROUP_CARPARTS
+		/*short modelGroup = MODEL_GROUP_CARPARTS;
+		short wheelType = CARPARTS_ObjType_Wheel_xxxxBL;
+		
+		short normalGroup = MODEL_GROUP_CARPARTS;
+		short normalType = (carType * 4) + CARPARTS_ObjType_Wheel_MammothFL + i;
+		
+		OGLVector3D scaleX = theCar->Scale;
+		GLfloat wheelScale = scaleX.x;
+		
+		float yOffset = 0.0f;
+		
+		switch(wheelType){
+			default: {
+				yOffset = 0.0f;
+			}
+		}*/
+		
 		NewObjectDefinitionType def =
 		{
 			.group		= MODEL_GROUP_CARPARTS,
@@ -3148,16 +3292,19 @@ ObjNode			*wheel,*link;
 			/*****************************/
 			/* MAKE HEAD SKELETON OBJECT */
 			/*****************************/
-
+	
+	short skeletonType = SKELETON_TYPE_PLAYER_MALE;
+	//MovePlayer_HeadSkeleton
 	NewObjectDefinitionType def =
 	{
 		.moveCall	= MovePlayer_HeadSkeleton,
-		.type		= SKELETON_TYPE_PLAYER_MALE + sex,
+		.type		= skeletonType + sex,
 		.coord		= {0,0,0},
 		.animNum	= PLAYER_ANIM_SIT,
 		.slot		= theCar->Slot+1,
 		.scale		= BROG_SCALE,
 		.player		= playerNum,						// set playernum in this obj
+		.numID		= RandomRange(1000,9999),// the object id here
 	};
 
 	wheel = MakeNewSkeletonObject(&def);
@@ -3191,6 +3338,8 @@ static void MovePlayer_HeadSkeleton(ObjNode *head)
 short		powType;
 short		playerNum = head->PlayerNum;
 
+	
+	
 	switch(head->Skeleton->AnimNum)
 	{
 		case	PLAYER_ANIM_THROWBACKWARD:
@@ -3376,7 +3525,7 @@ float			fps = gFramesPerSecondFrac;
     
     // if isn't it or if invisible, zapping is disabled
     // must be in tag gamemodes for tagging logic to work
-    if(gGameMode == GAME_MODE_TAG1 || gGameMode == GAME_MODE_TAG2 || gGameMode == GAME_MODE_SURVIVAL){
+    if(gGameMode == GAME_MODE_TAG1){
         if(gPlayerInfo[playerNum].isIt){
             gPlayerInfo[playerNum].canBeZapped = true;
         }
@@ -3384,7 +3533,15 @@ float			fps = gFramesPerSecondFrac;
             gPlayerInfo[playerNum].canBeZapped = false;
         }
     }
-    else if(gGameMode == GAME_MODE_PRACTICE || gGameMode == GAME_MODE_TOURNAMENT || gGameMode == GAME_MODE_CAPTUREFLAG){
+	else if(gGameMode == GAME_MODE_TAG2){
+		if(!gPlayerInfo[playerNum].isIt){
+			gPlayerInfo[playerNum].canBeZapped = true;
+		}
+		else{
+			gPlayerInfo[playerNum].canBeZapped = false;
+		}
+	}
+    else if(gGameMode == GAME_MODE_PRACTICE || gGameMode == GAME_MODE_TOURNAMENT || gGameMode == GAME_MODE_CAPTUREFLAG || gGameMode == GAME_MODE_SURVIVAL){
         if(gPlayerInfo[playerNum].zappedTimer <= 0.0f){
             gPlayerInfo[playerNum].canBeZapped = true;
         }
@@ -3401,7 +3558,8 @@ float			fps = gFramesPerSecondFrac;
     if(gPlayerInfo[playerNum].onThisMachine && !gPlayerInfo[playerNum].isComputer){
         if(GetKeyState(SDL_SCANCODE_Z) && GetKeyState(SDL_SCANCODE_TAB) && gPlayerInfo[playerNum].canBeZapped == true){
 			if(!gGamePrefs.silenceAnnouncer){
-				PlayEffect_Parms(EFFECT_NITRO_SHOT, FULL_CHANNEL_VOLUME, FULL_CHANNEL_VOLUME, NORMAL_CHANNEL_RATE); // had * 2/3 normal channel rate
+				//PlayEffect_Parms(EFFECT_NITRO_SHOT, FULL_CHANNEL_VOLUME, FULL_CHANNEL_VOLUME, NORMAL_CHANNEL_RATE); // had * 2/3 normal channel rate
+				PlayAnnouncerSound(EFFECT_NITRO_SHOT,false,20);
 			}
             gPlayerInfo[playerNum].zappedTimer = 10.0f;
         } // testing powerups even if items don't exist in the map
@@ -3978,7 +4136,7 @@ static const OGLPoint3D	headOffsets[NUM_LAND_CAR_TYPES] =
 			wheels[i]->WheelSpinRot -= dr;
 
 		OGLMatrix4x4_SetRotate_X(&m1, wheels[i]->WheelSpinRot);										// set rotation matrix
-
+		// MOD: todo make wheels more customizable (their height offsets should be defined)
 
 		if (i < 2)																					// set y rot for turning on front 2 wheels
 		{

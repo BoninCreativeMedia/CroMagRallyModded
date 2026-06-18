@@ -133,6 +133,7 @@ short			oldTime = 0;
 SkeletonObjDataType	*skeleton;
 Byte			numEvents;
 
+	
 			/* GET THE TIME OF THE 1ST FLAG EVENT */
 
 	skeleton = theNode->Skeleton;

@@ -170,3 +170,18 @@ void DrawSprite2(
 	char text[2] = { spriteNo, 0 };
 	Atlas_DrawString2(group, text, x, y, scaleX, scaleY, rot, flags);
 }
+
+void DrawSpriteWColors2(
+		int group,
+		int spriteNo,
+		float x,
+		float y,
+		float scaleX,
+		float scaleY,
+		float rot,
+		uint32_t flags,float red,float green,float blue,float alpha)
+{
+	char text[2] = { spriteNo, 0 };
+	Atlas_DrawStringWColor2(group, text, x, y, scaleX, scaleY, rot, flags,red,green,blue,alpha); // call the color one
+}
+//Atlas_DrawStringWColor2

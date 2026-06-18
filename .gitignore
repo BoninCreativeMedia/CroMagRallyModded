@@ -18,5 +18,5 @@ CroMagRally.app
 .DS_Store
 *.user
 *.app
-
+.exe
 # edited to remove other libraries and file types - 2026

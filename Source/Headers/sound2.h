@@ -6,6 +6,8 @@
 
 #define		FULL_CHANNEL_VOLUME		kFullVolume
 #define		NORMAL_CHANNEL_RATE		0x10000
+#define		LOW_CHANNEL_RATE		0x9000 // general purpose low rate
+#define		HIGH_CHANNEL_RATE		0x12000 // general purpose high rate
 
 
 

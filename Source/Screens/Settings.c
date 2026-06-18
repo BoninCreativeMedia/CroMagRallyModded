@@ -143,7 +143,7 @@ const MenuItem gSettingsMenuTree[] =
 	
 	// mod menu area
 	{.id='modd'},
-	{
+	{// player plays as submarine switch
 		kMICycler1, STR_SUPER_SUB_MODE,
 		.callback=OnChangeSettingNOP,
 		.cycler=
@@ -152,7 +152,7 @@ const MenuItem gSettingsMenuTree[] =
 			.choices={ {STR_OFF, 0}, {STR_ON, 1} },
 		},
 	},
-	{
+	{// cpus play as submarines switch
 		kMICycler1, STR_CPUS_USE_SUBS,
 		.callback=OnChangeSettingNOP,
 		.cycler=
@@ -161,7 +161,7 @@ const MenuItem gSettingsMenuTree[] =
 			.choices={ {STR_OFF, 0}, {STR_ON, 1} },
 		},
 	},
-	{
+	{// randomized items switch
 		kMICycler1, STR_RANDOMIZED_ITEMS,
 		.callback=OnChangeRandomizedItems,
 		.cycler=
@@ -170,6 +170,17 @@ const MenuItem gSettingsMenuTree[] =
 			.choices={ {STR_OFF, 0}, {STR_ON, 1} },
 		},
 	},
+	{ // the spinning mode switch
+		kMICycler1, STR_CUSTOM_OPTION,
+			.callback=OnChangeSettingNOP,
+			.cycler=
+			{
+				.valuePtr=&gGamePrefs.spinAroundMode,
+				.choices={ {STR_OFF, 0}, {STR_ON, 1} },
+			},
+	},
+	{kMIPick, STR_CUSTOM_OPTION, .next='morm' },
+	{.id='morm'},
 	// back to normal settings
 
 	{.id='ctrl'},

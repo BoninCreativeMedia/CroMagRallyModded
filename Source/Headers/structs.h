@@ -338,6 +338,11 @@ struct ObjNode
 	uint32_t			totalCount;						// the id of this object
 
 	OGLColorRGBA		ColorFilter;
+	
+	float				OffsetX;				// offset of x pos
+	float				OffsetY;				// offset of y pos
+	float				OffsetZ;				// offset of z pos
+	short			ObjectIdentifierID; // the object type identifier id
 };
 typedef struct ObjNode ObjNode;
 

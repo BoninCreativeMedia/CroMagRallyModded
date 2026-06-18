@@ -320,6 +320,7 @@ static void MoveWaterfall(ObjNode *theNode)
 }
 
 
+// mod: THERE WAS GOING TO BE A WATERFALL???
 /**************** UPDATE WATER TEXTURE ANIMATION ********************/
 
 static void UpdateWaterfallTextureAnimation(void)
@@ -352,19 +353,35 @@ MetaObjectPtr	waterObj;
 // 4x4 tiles
 //
 
+void MoveTarPatch(ObjNode *theNode)
+{
+	if (TrackTerrainItem(theNode)){
+		DeleteObject(theNode);
+		return;
+	}
+	theNode->Rot.y += gFramesPerSecondFrac * 0.07231f;
+	theNode->Coord.y = (theNode->InitCoord.y) + sinf(theNode->Rot.y) * 4000.0f;
+	UpdateObjectTransforms(theNode);
+}
+
 Boolean AddTarPatch(TerrainItemEntryType *itemPtr, long  x, long z)
 {
 ObjNode				*newObj;
 float				y;
-
+	
+	bool isTarPitWeWant = false;
+	
+	if(x != 92400.00 && z != 36200.00){
+		return(true);
+	}
+	else{
+		isTarPitWeWant = true;
+	}
+	
 	y = GetTerrainY(x,z) + 150.0f;				// get y coord of patch
-
-
-
 			/***************/
 			/* MAKE OBJECT */
 			/***************/
-
 	NewObjectDefinitionType def =
 	{
 		.group		= MODEL_GROUP_LEVELSPECIFIC,
@@ -372,25 +389,33 @@ float				y;
 		.coord		= {x, y, z},
 		.flags 		= gAutoFadeStatusBits | STATUS_BIT_KEEPBACKFACES, // had |STATUS_BIT_NOLIGHTING
 		.slot 		= 77,
-		.moveCall 	= MoveStaticObject,
-		.scale 		= 1.0 + (float)(itemPtr->parm[0]) * .5f
+		.moveCall 	= MoveTarPatch, // make the tar patch move
+		.scale 		= 1.0 + (float)(itemPtr->parm[0]) * .5f,
+		.numID		= 4000
 	};
     
-    // tar patch patches (still needs work)
-    def.scale *= 12.95f; // make tar patches cover more space
-    def.coord.y -= 275.05; // lower them a bit to reduce 'bleeding' into next terrain area
+	// tar pits are offset far too much and scaled wrong with new terrain size,
+	// so make 1 tar pit the main and stretch it across the whole map
+	if(isTarPitWeWant){
+		def.scale = 100.01f;
+		def.coord.y -= 75.05;
+		def.coord.x = 64352.00f;
+		def.coord.z = 50475.00f;
+	}
+	else{
+		// tar patch patches (still needs work)
+		def.scale *= 12.95f; // make tar patches cover more space
+		def.coord.y -= 275.05; // lower them a bit to reduce 'bleeding' into next terrain area
+	}
     
 	newObj = MakeNewDisplayGroupObject(&def);
 	if (newObj == nil)
 		return(false);
-
-
 			/* SET OBJECT INFO */
 
 	newObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
 	newObj->Kind = LIQUID_TAR;
-
-
+	newObj->ObjectIdentifierID = 4000;
 			/* SET COLLISION */
 			//
 			// Water patches have a water volume collision area.
@@ -402,7 +427,11 @@ float				y;
 	newObj->CType = CTYPE_LIQUID|CTYPE_BLOCKCAMERA;
 	newObj->CBits = CBITS_TOUCHABLE;
 
-	CreateCollisionBoxFromBoundingBox(newObj,1,1);
+	CreateCollisionBoxFromBoundingBox(newObj,128,128);
+	
+	if(isTarPitWeWant){
+		gSpecialObject = newObj; // set tar patch as special object
+	}
 
 //	SetObjectCollisionBounds(newObj,-50,-4000,
 //							-2 * TERRAIN_POLYGON_SIZE, 2 * TERRAIN_POLYGON_SIZE,

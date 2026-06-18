@@ -801,6 +801,11 @@ static const CreditLine lines[] =
 	{2, 0, .text="WWW.PANGEASOFT.NET"},
 	{0, 2, .text=""},
 	{2, 0, .text="GITHUB.COM/JORIO"},
+	{0, 2, .text=""},
+	{1, 1, .text="MODDED VERSION"}, // modded version extras
+	{0, 2, .text=""},
+	{2, 0, .text="CMB"},
+	{0, 2, .text=""},
 	{-1,0, .text=""},
 };
 

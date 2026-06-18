@@ -275,28 +275,33 @@ Boolean	taken[NUM_LAND_CAR_TYPES];
 		
 		// correct positioning for extra players that do not have a default starting position in the map
 		if(gPlayerInfo[i].playerID >= 6 && gPlayerInfo[i].isComputer){
-			gPlayerInfo[i].coord.x = gPlayerInfo[0].startX - (100 * multiplierForPosXZ); // each new player should be offset by an amount
-			gPlayerInfo[i].coord.z = gPlayerInfo[0].startZ - (100 * multiplierForPosXZ); // otherwise they stack in the same position (which is automatically corrected anyways, but this is better than nothing)
+			gPlayerInfo[i].coord.x = gPlayerInfo[RandomRange(0,5)].startX - (200 * multiplierForPosXZ); // each new player should be offset by an amount
+			gPlayerInfo[i].coord.z = gPlayerInfo[RandomRange(0,5)].startZ - (200 * multiplierForPosXZ); // otherwise they stack in the same position (which is automatically corrected anyways, but this is better than nothing)
+			gPlayerInfo[i].startX = gPlayerInfo[i].coord.x; // set their start coord to this x position
+			gPlayerInfo[i].startZ = gPlayerInfo[i].coord.z; // set their start coord to this z position
 		}
-		multiplierForPosXZ += 1.27351f; // update multiplier after the player check
+		multiplierForPosXZ += 1.31351f; // update multiplier after the player check
 
 		gPlayerInfo[i].coord.y = GetTerrainY(gPlayerInfo[i].startX,gPlayerInfo[i].startX);
 
 			/* CREATE THE CAR MODEL */
 
 		if (gTrackNum == TRACK_NUM_ATLANTIS)
-			InitPlayer_Submarine(i, &gPlayerInfo[i].coord, gPlayerInfo[i].startRotY);
+			//InitPlayer_Submarine(i, &gPlayerInfo[i].coord, gPlayerInfo[i].startRotY);
+		
+			InitPlayer_Car(i, &gPlayerInfo[i].coord, gPlayerInfo[i].startRotY);
 		else
             //InitPlayer_Car(i, &gPlayerInfo[i].coord, gPlayerInfo[i].startRotY);
             /* SUPER SUB MODE CHECK INITIALIZE */
             if(!gIsSelfRunningDemo){
                 if(super_sub_mode){
                     if(!gPlayerInfo[i].isComputer){
+						gPlayerInfo[i].vehicleType = CAR_TYPE_SUB;
                         InitPlayer_Submarine(i, &gPlayerInfo[i].coord, gPlayerInfo[i].startRotY);
-                        gPlayerInfo[i].vehicleType = CAR_TYPE_SUB;
                     }
                     else{ // it is super sub mode. can cpus be subs?
 						if(gGamePrefs.cpusAreSubs){
+							gPlayerInfo[i].vehicleType = CAR_TYPE_SUB;
 							InitPlayer_Submarine(i, &gPlayerInfo[i].coord, gPlayerInfo[i].startRotY);
 						}
 						else{
@@ -306,6 +311,8 @@ Boolean	taken[NUM_LAND_CAR_TYPES];
                 }
                 else{// not super sub mode, but can cpus can be subs?
 					if(gGamePrefs.cpusAreSubs){
+						// edge case SKELETON crash fix, FORCE sub player type as it is not explicitly applied with cpusAreSubs
+						gPlayerInfo[i].vehicleType = CAR_TYPE_SUB;
 						InitPlayer_Submarine(i, &gPlayerInfo[i].coord, gPlayerInfo[i].startRotY);
 					}
 					else{

@@ -430,6 +430,26 @@ short	p = theNode->PlayerNum;
 			gPlayerInfo[p].submarineImmobilized  = 0.0;
 
 	}
+	
+	// just in case these are applied to subs
+	if(gPlayerInfo[p].flamingTimer > 0.0f){
+		gPlayerInfo[p].flamingTimer -= gFramesPerSecondFrac;
+	}
+	if(gPlayerInfo[p].frozenTimer > 0.0f){
+		gPlayerInfo[p].frozenTimer -= gFramesPerSecondFrac;
+	}
+	if(gPlayerInfo[p].invisibilityTimer > 0.0f){
+		gPlayerInfo[p].invisibilityTimer -= gFramesPerSecondFrac;
+	}
+	if(gPlayerInfo[p].zappedTimer > 0.0f){
+		gPlayerInfo[p].zappedTimer -= gFramesPerSecondFrac;
+	}
+	if(gPlayerInfo[p].superSuspensionTimer > 0.0f){
+		gPlayerInfo[p].superSuspensionTimer -= gFramesPerSecondFrac;
+	}
+	if(gPlayerInfo[p].stickyTiresTimer > 0.0f){
+		gPlayerInfo[p].stickyTiresTimer -= gFramesPerSecondFrac;
+	}
 
 			/* UPDATE ALL OF THE ATTACHMENTS */
 
@@ -731,8 +751,8 @@ short			avoidTurn;
 		}
 		else
 		{
-			pathVec.x = 1;													// no path found, so set default values
-			pathVec.y = 0;
+			pathVec.x = -1.0f + RandomFloat();													// no path found, so set default values
+			pathVec.y = -1.0f + RandomFloat();
 		}
 		gPlayerInfo[player].pathVec = pathVec;								// keep a copy
 
@@ -758,48 +778,11 @@ short			avoidTurn;
 //	if ((gCoord.y - GetTerrainY(gCoord.x, gCoord.z)) > 4000.0f)			// keep from being too high
 //		gPlayerInfo[player].analogSteering.y = -1.0f;
     
-    
-    
-    
-    // submarine hacks to make them useful/responsive in non-water tracks
-	// SUBMARINE HAX DID NOT WORK AT ALL
-    /*if(gPlayerInfo[player].vehicleType == CAR_TYPE_SUB){
-        if(gPlayerInfo[player].zappedTimer > 0.0f){
-            gPlayerInfo[player].submarineImmobilized = gPlayerInfo[player].zappedTimer / 2.0f;
-			gPlayerInfo[player].canBeZapped = false;
-        }
-		else{
-			gPlayerInfo[player].canBeZapped = true;
-		}
-        
-        if(gTrackNum != TRACK_NUM_ATLANTIS){
-			if(gPlayerInfo[0].place <= 4){
-				gPlayerInfo[player].submarineAdditionalSpeed = -20.0f;
-			}
-			else{
-				gPlayerInfo[player].submarineAdditionalSpeed = 990.0f + (gPlayerInfo[player].superSuspensionTimer) + (gPlayerInfo[player].stickyTiresTimer) - gPlayerInfo[player].frozenTimer - gPlayerInfo[player].flamingTimer;
-			}
-        }
-        if(gPlayerInfo[player].flamingTimer > 0.0f){
-			gPlayerInfo[player].submarineAdditionalSpeed -= 10.0f;
-        }
-        
-        if(gPlayerInfo[player].frozenTimer > 0.0f){
-			gPlayerInfo[player].submarineAdditionalSpeed -= 12.0f;
-        }
-        
-        if(gPlayerInfo[player].invisibilityTimer > 0.0f){
-			gPlayerInfo[player].submarineAdditionalSpeed += 30.0f;
-        }
-    }*/
-    
 
 				/* SEE IF CPU PLAYER SHOULD ATTACK */
 
 	DoCPUPowerupLogic(theNode, player);
-
-
-
+	
             /* HANDLE LIKE A REAL PLAYER */
 
     DoPlayerControl_Submarine(theNode);

@@ -85,6 +85,7 @@ void AttachObject(ObjNode *theNode);
 Boolean IsObjectBeingDeleted(ObjNode *theNode);
 
 extern	void MoveStaticObject(ObjNode *theNode);
+extern	void MoveEgyptHeadObject(ObjNode *theNode); // custom behavior for the head in egypt
 
 extern	void CalcNewTargetOffsets(ObjNode *theNode, float scale);
 

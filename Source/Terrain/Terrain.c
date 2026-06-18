@@ -35,8 +35,8 @@ static bool lightShadedTerrain = false;
 #define	ITEM_WINDOW		SUPERTILE_ITEMRING_MARGIN	// # supertiles for item add window (must be integer)
 #define	OUTER_SIZE		0 //0.6f						// size of border out of add window for delete window (can be float)
 
-
-#undef TERRAIN_DEBUG_GWORLD
+//undef
+#undef TERRAIN_DEBUG_GWORLD // enabling this breaks the game, as too many calls are missing or values are brokens (a debug world with custom terrain perchance?)
 
 
 /**********************/
@@ -513,7 +513,7 @@ OGLVector3D			vertexNormalList[NUM_VERTICES_IN_SUPERTILE];
 			col = col2 + startCol;
 
 			if ((row >= gTerrainTileDepth) || (col >= gTerrainTileWidth)) // check for edge vertices (off map array)
-				height = 0;
+				height = 0; // changing does nothing to terrain
 			else
 				height = gMapYCoords[row][col]; 						// get pixel height here
 
@@ -535,6 +535,11 @@ OGLVector3D			vertexNormalList[NUM_VERTICES_IN_SUPERTILE];
 			gWorkGrid[row2][col2].color.g =
 			gWorkGrid[row2][col2].color.b =
 			gWorkGrid[row2][col2].color.a = 1.0;
+			
+			// random colors are not applied
+			/*gWorkGrid[row2][col2].color.r = RandomFloat();
+			gWorkGrid[row2][col2].color.g = RandomFloat();
+			gWorkGrid[row2][col2].color.b = RandomFloat();*/
 
 			if (height > maxy)											// keep track of min/max
 				maxy = height;
@@ -756,7 +761,7 @@ uint32_t			pictRowBytes;
 			if (NewGWorld(&gTerrainDebugGWorld, 16, &rect, nil, nil, 0) != noErr)
 				DoFatalAlert("DrawTerrain: newgworld failed");
 
-			DoLockPixels(gTerrainDebugGWorld);
+			//DoLockPixels(gTerrainDebugGWorld);
 		}
 
 		hPixMap = GetGWorldPixMap(gTerrainDebugGWorld);				// get gworld's pixmap

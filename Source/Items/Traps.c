@@ -94,7 +94,6 @@ Boolean AddDustDevil(TerrainItemEntryType *itemPtr, long  x, long z)
 ObjNode	*newObj,*baseObj;
 int		i;
 
-
 			/* CREATE BASE */
 	
 	NewObjectDefinitionType def =
@@ -107,11 +106,22 @@ int		i;
 		.flags		= gAutoFadeStatusBits|STATUS_BIT_NOLIGHTING,
 		.slot		= FENCE_SLOT+2,
 		.moveCall	= MoveDustDevil,
-		.scale		= 1.0
+		.scale		= 1.0,
+		.offsetX	= -6.2 + RandomFloat() * 6.2, // used for random offset (can be used for any kind of math really)
+		.offsetY	= -6.2 + RandomFloat() * 6.2, // used for random offset (can be used for any kind of math really)
+		.offsetZ	= -6.2 + RandomFloat() * 6.2, // used for random offset (can be used for any kind of math really)
 	};
 	baseObj = MakeNewDisplayGroupObject(&def);
 	if (baseObj == nil)
 		return(false);
+	
+	// this is used for lerping offsets and not the actual position in this case => (is it now?)
+	baseObj->OffsetX = def.offsetX;
+	baseObj->OffsetY = def.offsetY;
+	baseObj->OffsetZ = def.offsetZ;
+	// print what the offset for the object is
+	//printf("offsetx: %.2f\n",baseObj->OffsetX);
+	//printf("offsetz: %.2f\n",baseObj->OffsetZ);
 
 	baseObj->TerrainItemPtr = itemPtr;								// keep ptr to item list
 	baseObj->BendFactor = 0;										// init bending factor
@@ -122,6 +132,10 @@ int		i;
 	baseObj->CType = CTYPE_AVOID;									// CPU cars should avoid this
 
 			/* CREATE EXTRA SEGMENTS */
+	
+	if(baseObj->InitCoord.x == 200000 && baseObj->InitCoord.z == 74300){
+		gSpecialObject = baseObj;
+	}
 
 	for (i = 1; i < 5; i++)
 	{
@@ -157,7 +171,6 @@ float	baseX,x,z;
 float	bendIndex;
 static const float	segOffsets[] = {100,350,250,150,150};
 int				particleGroup,magicNum;
-	float homePosX,homePosZ,homePosXNeg,homePosZNeg;
 
 			/***************/
 			/* SEE IF GONE */
@@ -173,11 +186,6 @@ int				particleGroup,magicNum;
 		/********************/
 		/* UPDATE ANIMATION */
 		/********************/
-	// this did not work
-	homePosX = baseObj->InitCoord.x;
-	homePosXNeg = baseObj->InitCoord.x * -1.0f;
-	homePosZ = baseObj->InitCoord.z;
-	homePosZNeg = baseObj->InitCoord.z * -1.0f;
 	
 	dr = 5.0f;
 	
@@ -187,22 +195,24 @@ int				particleGroup,magicNum;
 	// this is a feature that does not require any extra settings to be enabled, just set your difficulty to high to play with it
 	if(gGamePrefs.difficulty == DIFFICULTY_HARD){
 		if(baseObj->InitCoord.x == 200000 && baseObj->InitCoord.z == 74300){ // coords are the whirlwind right after the end of first big area and next to bone item before curve into first twisty area
-			if(gPlayerInfo->lapNum >= 2){
-				baseObj->Coord.x = GAME_LERP(baseObj->Coord.x, gPlayerInfo->coord.x,gFramesPerSecondFrac + (0.1f + gUserPhysics.carStats->speed * 1.0f));
-				baseObj->Coord.y = GAME_LERP(baseObj->Coord.y, gPlayerInfo->coord.y,gFramesPerSecondFrac);
-				baseObj->Coord.z = GAME_LERP(baseObj->Coord.z, gPlayerInfo->coord.z,gFramesPerSecondFrac + (0.1f + gUserPhysics.carStats->speed * 1.0f));
+			if(gPlayerInfo->lapNum >= 2 || gGameModeIsForCPUs){
+				baseObj->Coord.x = GAME_LERP(baseObj->Coord.x, gPlayerInfo->coord.x,gFramesPerSecondFrac / (0.1f + gUserPhysics.carStats->speed * 2.1f));
+				baseObj->Coord.y = GetTerrainY(baseObj->Coord.x,baseObj->Coord.z);
+				baseObj->Coord.z = GAME_LERP(baseObj->Coord.z, gPlayerInfo->coord.z,gFramesPerSecondFrac / (0.1f + gUserPhysics.carStats->speed * 2.1f));
 			}
 			else{
-				baseObj->Coord.x = GAME_LERP(baseObj->Coord.x, gPlayerInfo->coord.x,gFramesPerSecondFrac / 2.0f);
-				baseObj->Coord.y = GAME_LERP(baseObj->Coord.y, gPlayerInfo->coord.y,gFramesPerSecondFrac / 2.0f);
-				baseObj->Coord.z = GAME_LERP(baseObj->Coord.z, gPlayerInfo->coord.z,gFramesPerSecondFrac / 2.0f);
+				baseObj->Coord.x = GAME_LERP(baseObj->Coord.x, gPlayerInfo->coord.x,gFramesPerSecondFrac / 2.2f);
+				baseObj->Coord.y = GetTerrainY(baseObj->Coord.x,baseObj->Coord.z); // improve movement
+				baseObj->Coord.z = GAME_LERP(baseObj->Coord.z, gPlayerInfo->coord.z,gFramesPerSecondFrac / 2.2f);
 			}
 		}
 		else{
-			if(gPlayerInfo->lapNum >= 2){
-				baseObj->Coord.x = GAME_LERP(baseObj->Coord.x, gPlayerInfo->coord.x,gFramesPerSecondFrac / 2.0f);
-				baseObj->Coord.y = GAME_LERP(baseObj->Coord.y, gPlayerInfo->coord.y,gFramesPerSecondFrac / 2.0f);
-				baseObj->Coord.z = GAME_LERP(baseObj->Coord.z, gPlayerInfo->coord.z,gFramesPerSecondFrac / 2.0f);
+			if(gPlayerInfo->lapNum >= 2 || gGameModeIsForCPUs){
+				float offsetX = (float)baseObj->OffsetX;
+				float offsetZ = (float)baseObj->OffsetZ;
+				baseObj->Coord.x = (offsetX * -4.0f) + (baseObj->InitCoord.x) + sinf(baseObj->Rot.y / 2.0f) * 1070.0f;
+				baseObj->Coord.z = (offsetZ * -4.0f) + (baseObj->InitCoord.z) + sinf(baseObj->Rot.y / 2.0f) * 1070.0f;
+				//printf("x: %.2f | z: %.2f\n",baseObj->Coord.x,baseObj->Coord.z);
 			}
 		}
 	}
@@ -215,9 +225,11 @@ int				particleGroup,magicNum;
 	i = 0;
 	do
 	{
-
 		segObj->Coord.x = x;
 		segObj->Coord.z = z;
+		if(i != 0){
+			segObj->Coord.y = baseObj->Coord.y - (25.0 * i);
+		}
 
 		segObj->Rot.y += dr * fps;
 		dr += 4.0f;
@@ -259,10 +271,16 @@ int				particleGroup,magicNum;
 
 		playerObj = gPlayerInfo[i].objNode;									// get player ObjNode
 
+		// oversight with spinning and movement, changed it to add other movement
 		playerObj->Delta.y += 12000.0f * fps;
-
 		playerObj->DeltaRot.y += 20.0f * fps;
-
+		playerObj->Delta.x += -20.0f + RandomFloat() * 50.0f;
+		playerObj->Delta.z += -50.0f + RandomFloat() * 20.0f;
+		
+		// stun submarines since they cannot be affected
+		if(gPlayerInfo[i].vehicleType == CAR_TYPE_SUB && gPlayerInfo[i].submarineImmobilized <= 0.0f){
+			gPlayerInfo[i].submarineImmobilized = 3.0f;
+		}
 	}
 
 		/***********************/

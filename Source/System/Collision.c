@@ -373,7 +373,7 @@ again:
 		{
 			if (!HandleTrigger(targetObj,theNode,gCollisionList[i].sides))	// returns false if handle as non-solid trigger
 				gCollisionList[i].sides = 0;
-
+			
 			maxOffsetX = gCoord.x - originalX;								// see if trigger caused a move
 			maxOffsetZ = gCoord.z - originalZ;
 		}
