@@ -2570,7 +2570,7 @@ Boolean			onWater;
 										break;
 									}
 									default:{
-										ThrowOil(player,false);
+										//ThrowOil(player,false);
 										gPlayerInfo[player].frozenTimer = 2.0f;
 										break;
 									}
