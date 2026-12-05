@@ -2539,11 +2539,16 @@ Boolean			onWater;
 		else
 		{	// check if in battle mode first
 			if(gGameModeIsForCPUs && gPlayerInfo[player].isComputer){
-				short rands = RandomRange(0, 110);
+				short rands = RandomRange(0, 3);
+				short rands2 = RandomRange(0, 200); // used for freeze bomb firing timing
 				float distance = CalcDistance(gPlayerInfo[player].coord.x,gPlayerInfo[player].coord.z, gPlayerInfo[0].coord.x, gPlayerInfo[0].coord.z);
 				short playerTarget = -1; // the player to target and chase
 				
 				short randoitem = RandomRange(0, 4);
+				
+				if(gPlayerInfo[player].currentRPM <= 0){
+					randoitem = 1;
+				}
 				
 				// logic for allowing cpus to chase each other or the player
 				// if in range, attack!
@@ -2552,34 +2557,39 @@ Boolean			onWater;
 						if(gPlayerInfo[playerToTarget].health >= gPlayerInfo[player].health && !gPlayerInfo[playerToTarget].isEliminated){
 							playerTarget = playerToTarget;
 							distance = CalcDistance(gPlayerInfo[player].coord.x,gPlayerInfo[player].coord.z, gPlayerInfo[playerTarget].coord.x, gPlayerInfo[playerTarget].coord.z);
-							if(rands <= 1 && gStartingLightTimer <= 0.0f){
-								switch(randoitem){
-									case 0:{
-										ThrowBone(player, true);
-										gPlayerInfo[player].flamingTimer = 2.0f;
-										break;
-									}
-									case 1:{
-										ThrowBirdBomb(player, true);
-										gPlayerInfo[player].flamingTimer = 2.0f;
-										break;
-									}
-									case 2:{
-										ThrowFreeze(player, true);
-										gPlayerInfo[player].frozenTimer = 2.0f;
-										break;
-									}
-									default:{
-										//ThrowOil(player,false);
-										gPlayerInfo[player].frozenTimer = 2.0f;
-										break;
-									}
-								}
-							}
 							break;
+							
 						}
 						else if(gPlayerInfo[playerToTarget].health < gPlayerInfo[player].health && !gPlayerInfo[playerTarget].isEliminated){
 							continue;
+						}
+					}
+				}
+				
+				// players with 0 items are allowed to fire random 'easy' weapons
+				if(rands <= 1 && gStartingLightTimer <= 0.0f && gPlayerInfo[player].powQuantity <= 0){
+					switch(randoitem){
+						case 0:{
+							gPlayerInfo[player].makingSkid = true;
+							gPlayerInfo[player].makingSkid = false;
+							break;
+						}
+						case 1:{
+							//ThrowBirdBomb(player, true);
+							// try to correct if touching a wall randomly
+							gPlayerInfo[player].accelBackwards = 5.0;
+							break;
+						}
+						case 2:{
+							// we can throw a freeze bomb now
+							if(rands2 <= 1){
+								ThrowFreeze(player, true);
+							}
+							break;
+						}
+						default:{
+							//ThrowOil(player,false);
+							break;
 						}
 					}
 				}
