@@ -4,7 +4,7 @@
 
 #pragma once
 
-#define	MAX_PLAYERS			12 // 6 players for stability (classic mode), 8 for more fun, or 12 for crazy crazy crazy
+#define	MAX_PLAYERS			24 // 6 players for stability (classic mode), 8 for more fun, or 12 for crazy crazy crazy // 12 placements work so far, but not when finishing a track (still displays icons from sprite file, as they are ordered in the array)
 #define	MAX_LOCAL_PLAYERS	4
 
 #define	GAME_FOV		1.1f

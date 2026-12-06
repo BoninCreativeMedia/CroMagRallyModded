@@ -996,7 +996,16 @@ static void Infobar_MovePlaceXtra(ObjNode* node){
 	char placeStrSec[] = "2ND";
 	char placeStrThird[] = "3RD";
 	char placeStrTh[] = "TH";
+	
+	char placeStrTwentyFirst[] = "21ST";
+	char placeStrTwentySec[] = "22ND";
+	char placeStrTwentyThird[] = "23RD";
+	
+	char placeStrThirtyFirst[] = "31ST";
+	char placeStrThirtySec[] = "32ND";
+	char placeStrThirtyThird[] = "33RD";
 	// for now, TH placements have a space, as otherwise they break
+	// 6 = 7th, 7 = 8th, etc, etc. So 19 = 20th, 20 = 21st, 21 = 22nd, and 22 = 23rd
 
 	if (special->displayedValue != hash)
 	{
@@ -1017,7 +1026,7 @@ static void Infobar_MovePlaceXtra(ObjNode* node){
 					snprintf(buf, sizeof(buf), "%s",
 							 placeStrThird);
 					break;
-				}
+				}// all placements that do not need st, nd, or rd (en-us)
 				default:{ // fourth+
 					snprintf(buf,sizeof(buf),"%u%s",
 							 place + 1,
@@ -1028,9 +1037,53 @@ static void Infobar_MovePlaceXtra(ObjNode* node){
 		}
 		else
 		{
-			snprintf(buf, sizeof(buf), "%u%s",
-					 place + 1,
-					 placeStrTh);
+			// 20th+ placements
+			if(place >= 19){
+				switch(place){
+					// 20s special placements
+					case 20:{ // 21st place
+						snprintf(buf, sizeof(buf), "%s",
+								 placeStrTwentyFirst);
+						break;
+					}
+					case 21:{ // 22nd place
+						snprintf(buf, sizeof(buf), "%s",
+								 placeStrTwentySec);
+						break;
+					}
+					case 22:{ // 23rd place
+						snprintf(buf, sizeof(buf), "%s",
+								 placeStrTwentyThird);
+						break;
+					}// 30s special placements
+					case 30:{ // 31st place
+						snprintf(buf, sizeof(buf), "%s",
+								 placeStrThirtyFirst);
+						break;
+					}
+					case 31:{ // 32nd second place
+						snprintf(buf, sizeof(buf), "%s",
+								 placeStrThirtySec);
+						break;
+					}
+					case 32:{ // 33rd place
+						snprintf(buf, sizeof(buf), "%s",
+								 placeStrThirtyThird);
+						break;
+					}
+					default:
+						snprintf(buf, sizeof(buf), "%u%s",
+								 place + 1,
+								 placeStrTh);
+						break;
+				}
+			}
+			else
+			{
+				snprintf(buf, sizeof(buf), "%u%s",
+						 place + 1,
+						 placeStrTh);
+			}
 		}
 		
 		TextMesh_Update(buf, kTextMeshAlignLeft, node);
