@@ -620,8 +620,8 @@ long	oldLeft,oldRight,oldFront,oldBack,oldTop,oldBottom;
     
     // oh ok
     if(!gPlayerInfo[gCurrentPlayerNum].isComputer){
-        if(GetKeyState(SDL_SCANCODE_7)){
-            //
+        if(GetKeyState(SDL_SCANCODE_7) && GetKeyState(SDL_SCANCODE_8) && GetKeyState(SDL_SCANCODE_Q)){
+			
         }
     }
 

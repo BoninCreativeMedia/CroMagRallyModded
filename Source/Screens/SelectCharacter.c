@@ -233,7 +233,7 @@ ObjNode	*multiplayerText = NULL;
 	LoadCavemanSkins();
 
 	int skinID = gPlayerInfo[whichPlayer].skin;
-	skinID = 2; // for streaming purposes
+	skinID = 0; // for streaming purposes, choose 2
 
 	if ((gGameMode == GAME_MODE_PRACTICE || gGameMode == GAME_MODE_TOURNAMENT)
 		&& skinID == 0)

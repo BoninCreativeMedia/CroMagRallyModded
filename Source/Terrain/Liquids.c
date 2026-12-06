@@ -360,7 +360,8 @@ void MoveTarPatch(ObjNode *theNode)
 		return;
 	}
 	theNode->Rot.y += gFramesPerSecondFrac * 0.07231f;
-	theNode->Coord.y = (theNode->InitCoord.y) + sinf(theNode->Rot.y) * 4000.0f;
+	//theNode->Coord.y = (theNode->InitCoord.y) + sinf(theNode->Rot.y) * 4000.0f; didn't really look good nor physics on cars worked well, just keep it static
+	theNode->Coord.y = theNode->InitCoord.y + 500.0f; // static y pos
 	UpdateObjectTransforms(theNode);
 }
 

@@ -310,11 +310,27 @@ static void MakeTrackName(void)
 				break;
 
 		default:
-			if(gGameModeIsForCPUs){
-				gTrackName = TextMesh_New(Localize(STR_LEVEL_1 + gSelectedTrackIndex), kTextMeshAlignCenter, &def);
+			if(gGameModeIsForCPUs){ // must be in cpu-supported battle mode (or other cpu-supported multiplayer mode)
+				// if the selected track is somehow out of bounds positively, show 'CUSTOM MAP' instead of a track name
+				// so for instance: if a file that somehow added a map worked, it should be put at the end of the track list, and would be labelled: 'CUSTOM MAP'
+				// Dec 2026: as of this date, no known method to actually add a map exists
+				if(gSelectedTrackIndex > TRACKSELECT_SObjType__Arena7){
+					gTrackName = TextMesh_New(Localize(STR_CUSTOM_MAP), kTextMeshAlignCenter, &def);
+				}
+				else{ // default behavior
+					gTrackName = TextMesh_New(Localize(STR_LEVEL_1 + gSelectedTrackIndex), kTextMeshAlignCenter, &def);
+				}
+				// although not a good way to load sprites, this fixes the issue of only having one kind of atlas loaded in at one time
+				// the menu will display the singleplayer tracks until atlantis is passed, then load the multiplayer tracks, and reload singleplayer tracks again if moved back to atlantis or lower
+				if(gSelectedTrackIndex > TRACKSELECT_SObjType__Level7){ // atlantis is passed
+					LoadSpriteGroup(SPRITE_GROUP_TRACKSELECTSCREEN, "trackselectmp", 0); // load the multiplayer track sprite atlas
+				}
+				else{
+					LoadSpriteGroup(SPRITE_GROUP_TRACKSELECTSCREEN, "trackselectsp", 0); // load the singleplayer track sprite atlas
+				}
 			}
 			else{
-				gTrackName = TextMesh_New(Localize(STR_MPLEVEL_1 + gSelectedTrackIndex), kTextMeshAlignCenter, &def);
+				gTrackName = TextMesh_New(Localize(STR_MPLEVEL_1 + gSelectedTrackIndex), kTextMeshAlignCenter, &def); // show the track name for non-cpu multiplayer modes
 			}
 	}
 
