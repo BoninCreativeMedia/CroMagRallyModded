@@ -15,13 +15,14 @@
 
 enum
 {
-	GAME_MODE_PRACTICE = 0,
-	GAME_MODE_TOURNAMENT,
-	GAME_MODE_MULTIPLAYERRACE,
+	GAME_MODE_PRACTICE = 0,		// practice racing on courses
+	GAME_MODE_TOURNAMENT,		// main campaign
+	GAME_MODE_MULTIPLAYERRACE,	// network game
 	GAME_MODE_TAG1,				// player does NOT want to be it
 	GAME_MODE_TAG2,				// player DOES want to be it
-	GAME_MODE_SURVIVAL,
-	GAME_MODE_CAPTUREFLAG,
+	GAME_MODE_SURVIVAL,			// survive the longest
+	GAME_MODE_CAPTUREFLAG,		// collect torches and bring them to the monuments
+	GAME_MODE_FREEPLAY,			// roam tracks with no goals at all
 
 	NUM_GAME_MODES
 };

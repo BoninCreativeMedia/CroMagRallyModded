@@ -30,6 +30,7 @@ static Boolean PlayGame_Tournament(void);
 static Boolean PlayGame_Tag(void);
 static Boolean PlayGame_Survival(void);
 static Boolean PlayGame_CaptureTheFlag(void);
+static Boolean PlayGame_Freeplay(void);
 static void UpdateGameModeSpecifics(void);
 
 static void TallyTokens(void);
@@ -228,7 +229,9 @@ static Boolean PlayGame(void)
 		case	GAME_MODE_CAPTUREFLAG:
 				bailed = PlayGame_CaptureTheFlag();
 				break;
-
+		case 	GAME_MODE_FREEPLAY:
+				bailed = PlayGame_Freeplay();
+				break;
 		default:
 				DoFatalAlert("PlayGame: unknown game mode");
 	}
@@ -246,6 +249,125 @@ static Boolean PlayGame(void)
 	if (!gIsSelfRunningDemo)
 		SavePlayerFile();
 
+	return(false);
+}
+
+/**					 PLAY GAME: FREEPLAY 						*/
+/** 			This game mode does not have goals 					*/
+/** 		It is recommended to only play this mode on singleplayer		*/
+static Boolean PlayGame_Freeplay(void)
+{
+	gMyNetworkPlayerNum = 0;								// no networking in practice mode
+	gGameModeIsForCPUs = true; // its not but is used for track selection display
+	gTrackNum = 0;
+	gNumTotalPlayers = 1;
+
+
+
+			/***********************/
+			/* GAME INITIALIZATION */
+			/***********************/
+
+			/* SELECT THE FREEPLAY TRACK */
+
+select_track:
+
+	if (gIsSelfRunningDemo)									// auto-pick if SRD
+	{
+		switch (GetNumAgesCompleted())
+		{
+			case	0:
+					gTrackNum = RandomRange(0,2);			// randomly pick tracks 0..2
+					break;
+
+			case	1:
+					gTrackNum = RandomRange(0,5);			// randomly pick tracks 0..5
+					break;
+
+			default:
+					gTrackNum = RandomRange(0,7);			// randomly pick tracks 0..7 (no atlantis!)
+					break;
+		}
+	}
+	else
+	{
+		if (SelectSingleTrack())
+			return(true);
+		gGameModeIsForCPUs = false;
+	}
+
+
+			/* SET PLAYER INFO */
+
+	InitPlayerInfo_Game();									// init player info for entire game
+
+
+			/* LET PLAYER(S) SELECT CHARACTERS & VECHICLES */
+			//
+			// Must do this after InitPlayer above!
+			//
+
+select_sex:
+	if (gIsSelfRunningDemo)									// auto-pick if SRD
+	{
+		gPlayerInfo[0].sex = MyRandomLong() & 1;
+
+		switch (GetNumAgesCompleted())
+		{
+			case	0:
+					gPlayerInfo[0].vehicleType = RandomRange(0, 5);
+					break;
+
+			case	1:
+					gPlayerInfo[0].vehicleType = RandomRange(0, 7);
+					break;
+
+			default:
+					gPlayerInfo[0].vehicleType = RandomRange(0, 9);
+					break;
+		}
+		gAutoPilot = true;									// set auto-pilot so computer will play for us in SRD mode
+		gSelfRunningDemoTimer = 72.0f;						// set duration of SRD
+	}
+	else
+	{
+		if (DoCharacterSelectScreen(0, true))					// determine sex
+			goto select_track;
+		if (DoVehicleSelectScreen(0, true))						// get vehicle for only player, player 0
+			goto select_sex;
+	}
+
+
+
+		/* LOAD ALL OF THE ART & STUFF */
+
+	if (!gNetGameInProgress)									// dont show intro if Net since we're already showing it
+		ShowLoadingPicture();									// show track intro screen
+
+	gNumFences = 0; // no fences please
+	InitArea();
+
+
+		/***********/
+		/* PLAY IT */
+		/***********/
+
+	PlayArea();
+
+		/* CLEANUP LEVEL */
+
+	FadeOutArea();
+	CleanupLevel();
+
+	gAutoPilot = false;										// make sure we turn this off!!
+	gIsSelfRunningDemo = false;								// and disble SRD
+	
+	gNumLapsThisRace = 99;									// basically infinite laps
+	gStartingLightTimer = 0.0f; 							// there is no timer in freeplay
+	gFenceList = nil;										// no fences
+	gNumRetriesRemaining = 99;								// basically infinite retries
+	
+	
 	return(false);
 }
 
@@ -1806,7 +1928,16 @@ short	i,t,winner;
 					}
 				}
 				break;
-
+		case 	GAME_MODE_FREEPLAY:
+				gPlayerInfo[0].isEliminated = false;
+				if(gStartingLightTimer > 4.0f){
+					gStartingLightTimer = -1.0f;
+				}
+				if(gPlayerInfo[0].lapNum > 0){
+					gPlayerInfo[0].lapNum = 0;
+				}
+				gPlayerInfo[0].canMoveEarly = true;
+				break;
 	}
 }
 

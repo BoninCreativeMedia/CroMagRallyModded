@@ -111,6 +111,7 @@ static const MenuItem gMainMenuTree[] =
 	{kMIPick, STR_PRACTICE,		.callback=OnPickGameMode, .id=GAME_MODE_PRACTICE,			.next='EXIT' },
 	{kMIPick, STR_TOURNAMENT,	.callback=OnPickGameMode, .id=GAME_MODE_TOURNAMENT,			.next='tour' },
 	{kMIPick, STR_SURVIVAL,		.callback=OnPickGameModeSpecial, .id=GAME_MODE_SURVIVAL,			.next='EXIT' },
+	{kMIPick, STR_CUSTOM_OPTION,		.callback=OnPickGameMode, .id=GAME_MODE_FREEPLAY,			.next='EXIT' }, // free play singleplayer option
 
 	{ .id='tour' },
 	{kMILabel, .text=STR_TOURNAMENT_OBJECTIVE,		.getLayoutFlags=GetLayoutFlagsForTournamentObjective },

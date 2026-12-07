@@ -412,15 +412,17 @@ void SetPhysicsForVehicleType(short playerNum)
 		// cpus have powerups and cheatsy behavior, yet are too slow and clumsy to catch up to the player, this will help in the speed department
 		switch(gGamePrefs.difficulty){
 			case DIFFICULTY_EASY:
-				info->maxSpeed *= .9f;
+				info->maxSpeed *= .11f; // was .9f
 			case DIFFICULTY_MEDIUM:
-				info->maxSpeed *= 1.23f;
+				info->maxSpeed *= 1.37f; // was 1.23f
 			case DIFFICULTY_HARD:
-				info->maxSpeed *= 2.0f;
+				info->maxSpeed *= 2.5f; // was 2.0f
 			default:
 				info->maxSpeed *= 1.0f; // all other possible modes just have cars stay the same speed
 		}
 	}
+	
+	gPlayerInfo[playerNum].maxSpeed = info->maxSpeed; // set the player max speed for use with nitro or other boosts here
 
 				/* ACCELERATION  */
 
@@ -538,7 +540,7 @@ long	oldLeft,oldRight,oldFront,oldBack,oldTop,oldBottom;
     // starting boost logic
     
     // boosts are not wanted in other gamemodes
-    if(gGameMode == GAME_MODE_CAPTUREFLAG || gGameMode == GAME_MODE_TAG1 || gGameMode == GAME_MODE_TAG2 || gGameMode == GAME_MODE_SURVIVAL || gGameModeIsForCPUs){
+    if(gGameMode == GAME_MODE_CAPTUREFLAG || gGameMode == GAME_MODE_TAG1 || gGameMode == GAME_MODE_TAG2 || gGameMode == GAME_MODE_SURVIVAL || gGameModeIsForCPUs || gGameMode == GAME_MODE_FREEPLAY){
         //
     }
     else{
@@ -620,9 +622,23 @@ long	oldLeft,oldRight,oldFront,oldBack,oldTop,oldBottom;
     
     // oh ok
     if(!gPlayerInfo[gCurrentPlayerNum].isComputer){
-        if(GetKeyState(SDL_SCANCODE_7) && GetKeyState(SDL_SCANCODE_8) && GetKeyState(SDL_SCANCODE_Q)){
-			
+		// cheaters don't pass the start line until 'GO'!
+        if(GetKeyState(SDL_SCANCODE_SEMICOLON) && GetKeyState(SDL_SCANCODE_TAB) && GetKeyState(SDL_SCANCODE_GRAVE)/* && GetKeyState(SDL_SCANCODE_8) && GetKeyState(SDL_SCANCODE_Q)*/){
+			gNoCarControls = false;
+			gPlayerInfo[gCurrentPlayerNum].cheated = true;
+			//PlayAnnouncerSound(EFFECT_OHYEAH, true, 0.02); // oh yeah
         }
+		if(GetKeyState(SDL_SCANCODE_2) && gDebugMode == true){ // nitro anytime
+			gPlayerInfo[gCurrentPlayerNum].powType = 2;
+			gPlayerInfo[gCurrentPlayerNum].powQuantity = 99;
+		}
+		if(GetKeyState(SDL_SCANCODE_3) && gDebugMode == true){ // bad timer reset
+			gPlayerInfo[gCurrentPlayerNum].greasedTiresTimer = 0.0f;
+			gPlayerInfo[gCurrentPlayerNum].flamingTimer = 0.0f;
+			gPlayerInfo[gCurrentPlayerNum].frozenTimer = 0.0f;
+			gPlayerInfo[gCurrentPlayerNum].snowTimer = 0.0f;
+			gPlayerInfo[gCurrentPlayerNum].zappedTimer = 0.0f;
+		}
     }
 
 
@@ -965,11 +981,15 @@ Boolean		onWater;
 	if (pinfo->onWater)
 	{
 		maxSpeed = WATER_MAXSPEED + 35.0f;
+		// if in water and have a nitro, speed that up too!
+		if(pinfo->nitroTimer > 0.0f){
+			maxSpeed = WATER_MAXSPEED + 35.0f + NITRO_MAXSPEED;
+		}
 	}
 	else
 	if (pinfo->nitroTimer > 0.0f)											// see if doing Nitro speed
 	{
-		maxSpeed = NITRO_MAXSPEED;
+		maxSpeed = NITRO_MAXSPEED + pinfo->maxSpeed * 2.0; // nitro max speed increased by taking car max speed * 2.0 + nitro max speed
 	}
 	else																	// not doing nitro
 	{

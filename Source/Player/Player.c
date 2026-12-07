@@ -99,8 +99,12 @@ short	i;
 			/* AI */
 
 		gPlayerInfo[i].isComputer 	    = true;
-
-
+		
+		// freeplay has no cpus
+		if(gGameMode == GAME_MODE_FREEPLAY && i <= 0){
+			gPlayerInfo[i].isComputer 	    = false;
+			break;
+		}
 	}
 
 			/* NETWORK GAME */
@@ -149,7 +153,9 @@ short	i;
 	//		case	GAME_MODE_MULTIPLAYERRACE:
 					gNumTotalPlayers = MAX_PLAYERS;                 // use them all
 					break;
-
+			case GAME_MODE_FREEPLAY:
+				gNumTotalPlayers = 1; // only one real player in freeplay
+				break;
 			default:
 					gNumTotalPlayers = gNumRealPlayers;				// no CPU players in battle modes
 					break;
@@ -287,6 +293,7 @@ Boolean	taken[NUM_LAND_CAR_TYPES];
 			/* CREATE THE CAR MODEL */
 
 		if (gTrackNum == TRACK_NUM_ATLANTIS)
+			// TODO: Dec 2026 - Allow subs and cars to be interchangable, but keep default sub init behavior
 			//InitPlayer_Submarine(i, &gPlayerInfo[i].coord, gPlayerInfo[i].startRotY);
 		
 			InitPlayer_Car(i, &gPlayerInfo[i].coord, gPlayerInfo[i].startRotY);
@@ -325,7 +332,10 @@ Boolean	taken[NUM_LAND_CAR_TYPES];
             }
         // moving on...
         
-        gPlayerInfo[i].canMoveEarly = false;
+		gPlayerInfo[i].canMoveEarly = false;
+		if(gGameMode == GAME_MODE_FREEPLAY){
+			gPlayerInfo[i].canMoveEarly = true;
+		}
 
 		gPlayerInfo[i].objNode->InvincibleTimer = 0;
 

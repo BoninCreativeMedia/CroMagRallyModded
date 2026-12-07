@@ -260,6 +260,7 @@ typedef struct
     float submarineAdditionalSpeed;
     bool canMoveEarly;
     int playerID; // the id for tracking
+	int maxSpeed; // the max speed of the player
     
 }PlayerInfoType;
 

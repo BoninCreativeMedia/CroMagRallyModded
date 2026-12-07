@@ -419,6 +419,12 @@ static const char*	maps[] =
 		/* SETUP STARTING LIGHT */
 
 	gStartingLightTimer = 3.0;											// init starting light
+	// freeplay does not need a timer to start playing, so skip that
+	if(gGameMode == GAME_MODE_FREEPLAY){
+		gStartingLightTimer = 0.0;
+		gNoCarControls = false;
+	}
+	
 	gFinalPlaceObj = nil;
 
 	for (int i = 0; i < MAX_PLAYERS; i++)
@@ -1004,6 +1010,14 @@ static void Infobar_MovePlaceXtra(ObjNode* node){
 	char placeStrThirtyFirst[] = "31ST";
 	char placeStrThirtySec[] = "32ND";
 	char placeStrThirtyThird[] = "33RD";
+	
+	char placeStrFourtyFirst[] = "41ST";
+	char placeStrFourtySec[] = "42ND";
+	char placeStrFourtyThird[] = "43RD";
+	
+	char placeStrFiveFirst[] = "51ST";
+	char placeStrFiveSec[] = "52ND";
+	char placeStrFiveThird[] = "53RD";
 	// for now, TH placements have a space, as otherwise they break
 	// 6 = 7th, 7 = 8th, etc, etc. So 19 = 20th, 20 = 21st, 21 = 22nd, and 22 = 23rd
 
@@ -1329,6 +1343,11 @@ short	p = objNode->PlayerNum;
 static void Infobar_DrawStartingLight(Byte whichPane)
 {
 int		oldTimer;
+	// player control is allowed in freeplay early
+	if(gGameMode == GAME_MODE_FREEPLAY){
+		gNoCarControls = false;
+		return; // return as we have no need for the starting light
+	}
 
 	if (gGamePaused)
 		return;
@@ -1969,7 +1988,7 @@ short	lapNum;
 
 			/* SEE IF TELL LAP */
 
-	if (lapNum > 0)
+	if (lapNum > 0 && gGameMode != GAME_MODE_FREEPLAY) // do not show lap counter in freeplay, as it means nothing in that mode (no objects are deleted associated with tracks in this mode, no matter what)
 	{
 		PlayAnnouncerSound(EFFECT_LAP2 + lapNum - 1,false, 0);
 
@@ -2000,7 +2019,11 @@ void ShowFinalPlace(short playerNum, int rankInScoreboard)
 {
 short	place;
 short	sex;
-
+	
+	// freeplay mode has no placement logic needed, so don't show the final placement either
+	if (gGameMode == GAME_MODE_FREEPLAY){
+		return;
+	}
 	if ((!gPlayerInfo[playerNum].onThisMachine) || gPlayerInfo[playerNum].isComputer)
 		return;
 
@@ -2025,6 +2048,9 @@ short	sex;
 			/* MAKE NUMBER SPRITE */
 
 	int objPlaceType = INFOBAR_SObjType_Place1+place;
+	if(place > 5){
+		objPlaceType = INFOBAR_SObjType_WrongWay; // your out, too low placement
+	}
 	
 	NewObjectDefinitionType spriteDef =
 	{
@@ -2043,23 +2069,40 @@ short	sex;
 	{
 		case LANGUAGE_FRENCH:
 		case LANGUAGE_ITALIAN:
-			spriteDef.coord.x += 18;
+			if(place < 6){ // only do this for placements less than 6
+				spriteDef.coord.x += 18;
+			}
 			break;
 	}
 
-	gFinalPlaceObj = MakeSpriteObject(&spriteDef);
-
 			/* MAKE ORDINAL SPRITE ON TOP OF NUMBER */
 
+	// whether we should show the standard ordinal placement sprites (from the array)
+	bool show_standard_ordinal = true;
+	
+	gFinalPlaceObj = MakeSpriteObject(&spriteDef);
+	
 	spriteDef.slot++;
-	spriteDef.type = LocalizeOrdinalSprite(place, sex);
-	ObjNode* ordinalObj = MakeSpriteObject(&spriteDef);
-	ordinalObj->PlayerNum = playerNum;
-
-	AppendNodeToChain(gFinalPlaceObj, ordinalObj);
-
-	MakeTwitch(gFinalPlaceObj, kTwitchPreset_FinalPlaceReveal);
-	MakeTwitch(ordinalObj, kTwitchPreset_FinalPlaceReveal);
+	// normal 6 player circumstances
+	if(place < 6){
+		spriteDef.type = LocalizeOrdinalSprite(place, sex);
+	}
+	else{ // higher than or 7 players
+		show_standard_ordinal = false;
+		spriteDef.type = INFOBAR_SObjType_WrongWay;
+	}
+	
+	// ordinal should be shown in its standard state
+	if(show_standard_ordinal){
+		ObjNode* ordinalObj = MakeSpriteObject(&spriteDef);
+		ordinalObj->PlayerNum = playerNum;
+		AppendNodeToChain(gFinalPlaceObj, ordinalObj);
+		MakeTwitch(gFinalPlaceObj, kTwitchPreset_FinalPlaceReveal);
+		MakeTwitch(ordinalObj, kTwitchPreset_FinalPlaceReveal);
+	}
+	else{ // just skip the ordinal obj and animate the 'X' icon
+		MakeTwitch(gFinalPlaceObj, kTwitchPreset_FinalPlaceReveal);
+	}
 
 			/* MAKE RACE TIME TEXT */
 
