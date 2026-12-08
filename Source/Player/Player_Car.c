@@ -608,7 +608,7 @@ long	oldLeft,oldRight,oldFront,oldBack,oldTop,oldBottom;
 			} // custom per map items
 			else if(gPlayerInfo[gCurrentPlayerNum].powType == POW_TYPE_CUSTOM){
 				gPlayerInfo[gCurrentPlayerNum].powType = POW_TYPE_MINE; // until the custom item system is implemented, make cpus use mines
-				gPlayerInfo[gCurrentPlayerNum].powQuantity = 10;
+				gPlayerInfo[gCurrentPlayerNum].powQuantity = 3; // 10 -> 3
 			}
         }
     }
@@ -631,6 +631,7 @@ long	oldLeft,oldRight,oldFront,oldBack,oldTop,oldBottom;
 		if(GetKeyState(SDL_SCANCODE_2) && gDebugMode == true){ // nitro anytime
 			gPlayerInfo[gCurrentPlayerNum].powType = 2;
 			gPlayerInfo[gCurrentPlayerNum].powQuantity = 99;
+			gPlayerInfo[gCurrentPlayerNum].cheated = true;
 		}
 		if(GetKeyState(SDL_SCANCODE_3) && gDebugMode == true){ // bad timer reset
 			gPlayerInfo[gCurrentPlayerNum].greasedTiresTimer = 0.0f;
@@ -638,6 +639,21 @@ long	oldLeft,oldRight,oldFront,oldBack,oldTop,oldBottom;
 			gPlayerInfo[gCurrentPlayerNum].frozenTimer = 0.0f;
 			gPlayerInfo[gCurrentPlayerNum].snowTimer = 0.0f;
 			gPlayerInfo[gCurrentPlayerNum].zappedTimer = 0.0f;
+			gPlayerInfo[gCurrentPlayerNum].cheated = true;
+		}
+		if(GetKeyState(SDL_SCANCODE_4) && gDebugMode == true){ // freecam button
+			gPlayerInfo[gCurrentPlayerNum].cameraMode = CAMERA_MODE_FREECAM;
+		}
+		if(GetKeyState(SDL_SCANCODE_5) && gDebugMode == true){ // normal camera force
+			gPlayerInfo[gCurrentPlayerNum].cameraMode = CAMERA_MODE_NORMAL1;
+		}
+		if(GetKeyState(SDL_SCANCODE_6) && gDebugMode == true){ // pretend to be computer
+			if(!gPlayerInfo[0].isComputer){
+				gPlayerInfo[0].isComputer = true;
+			}
+			else{
+				gPlayerInfo[0].isComputer = false;
+			}
 		}
     }
 

@@ -422,16 +422,44 @@ OGLVector3D up = { 0,1,0 };		// NOT const, it's transformed in 1st-person view
 				goto update;
 		}
         case CAMERA_MODE_FREECAM:
-			
 			//printf("Freecam disabled.");
-            gPlayerInfo[playerNum].cameraMode = CAMERA_MODE_NORMAL1;
-            break;
+            //gPlayerInfo[playerNum].cameraMode = CAMERA_MODE_NORMAL1;
+			cameraRadius = 3500.0;
+			//OGLVector3D_Transform(&up, &playerObj->BaseTransformMatrix, &up);			// calc up vector
+			from.x = freecam_point.x + up.x * 250.0f;			// calc from
+			from.y = freecam_point.y + up.y * 512.0f;
+			from.z = freecam_point.z + up.z * 250.0f;
+			OGLVector3D v;
+			//OGLVector3D_Transform(&forwardVec, &playerObj->BaseTransformMatrix, &v);	// calc to
+			to.x = from.x + v.x * rearViewMultiplier;
+			to.y = from.y + v.y * rearViewMultiplier;
+			to.z = from.z + v.z * rearViewMultiplier;
+			// controls (affects players too)
+			if(GetKeyState(SDL_SCANCODE_Z)){
+				freecam_point.y -= 15;
+			}
+			else if(GetKeyState(SDL_SCANCODE_Q)){
+				freecam_point.y += 15;
+			}
+			if(GetKeyState(SDL_SCANCODE_W)){
+				freecam_point.x += 15;
+			}
+			else if(GetKeyState(SDL_SCANCODE_S)){
+				freecam_point.x -= 15;
+			}
+			if(GetKeyState(SDL_SCANCODE_A)){
+				freecam_point.z += 15;
+			}
+			else if(GetKeyState(SDL_SCANCODE_D)){
+				freecam_point.z -= 15;
+			}
+			OGL_UpdateCameraFromToUp(&from,&to,&up, 0);
+			
 	}
-    
-    // potential in the future freecam stuff
-    if(gPlayerInfo[playerNum].cameraMode == CAMERA_MODE_FREECAM){
-        return;
-    }
+	
+	if(cameraMode == CAMERA_MODE_FREECAM){
+		return;
+	}
 
 
 			/* GET THIS PLAYER'S CAMERA INFO */

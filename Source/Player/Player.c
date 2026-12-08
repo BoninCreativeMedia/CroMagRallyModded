@@ -454,7 +454,8 @@ Boolean	taken[NUM_LAND_CAR_TYPES];
 		gPlayerInfo[i].camera.upVector.y = 1;
 		gPlayerInfo[i].camera.upVector.z = 0;
 
-		gPlayerInfo[i].cameraMode = CAMERA_MODE_NORMAL1 + 1; // init camera mode
+		gPlayerInfo[i].cameraMode = CAMERA_MODE_NORMAL3; // init camera mode
+		freecam_point = gPlayerInfo[0].coord; // init freecam start point to player 0 point
 
 
 			/* AI */
